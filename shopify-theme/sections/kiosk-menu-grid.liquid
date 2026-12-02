@@ -1,0 +1,25 @@
+{%- comment -%}
+  Internal section for the kiosk menu — not added to any template.
+  kiosk-menu.js fetches it with Shopify's Section Rendering API:
+    /collections/{handle}?section_id=kiosk-menu-grid&page=N
+  so a collection's products arrive as ready HTML, 24 at a time, without a page reload.
+  Keep the page size (24) the same as in kiosk-menu.liquid.
+{%- endcomment -%}
+{%- if collection -%}
+  {%- paginate collection.products by 24 -%}
+    {%- liquid
+      assign next_page = blank
+      if paginate.next
+        assign next_page = paginate.current_page | plus: 1
+      endif
+    -%}
+    {%- render 'kiosk-menu-products', collection: collection, products: collection.products, next_page: next_page -%}
+  {%- endpaginate -%}
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Kiosk menu grid",
+  "settings": []
+}
+{% endschema %}

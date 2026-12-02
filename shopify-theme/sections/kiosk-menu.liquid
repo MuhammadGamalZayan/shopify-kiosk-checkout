@@ -1,0 +1,110 @@
+{%- comment -%}
+  Kiosk menu: collections on the left, their products on the right, a pop-up to pick
+  several variants (each with its own quantity) and add them all at once.
+
+  Speed: only the first collection's first 24 products are in the page. Other
+  collections and further pages come from the kiosk-menu-grid section (Section
+  Rendering API) when needed, and are kept in memory; product details are fetched
+  only when a product is tapped (/products/{handle}.js). Images are lazy-loaded.
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+{{ 'kiosk-menu.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'kiosk-menu.js' | asset_url }}" defer="defer"></script>
+
+{%- liquid
+  assign menu_collections = section.settings.collections
+  assign first_collection = menu_collections | first
+-%}
+
+<kiosk-menu
+  class="kiosk-menu"
+  data-money-format="{{ shop.money_format | strip_html | escape }}"
+  data-label-add="{{ section.settings.label_add | escape }}"
+  data-label-none="{{ section.settings.label_none | escape }}"
+  data-label-adding="{{ section.settings.label_adding | escape }}"
+  data-label-sold-out="{{ section.settings.label_sold_out | escape }}"
+  data-label-quantity="{{ section.settings.label_quantity | escape }}"
+  data-msg-load-error="{{ section.settings.msg_load_error | escape }}"
+  data-msg-add-error="{{ section.settings.msg_add_error | escape }}"
+>
+  {%- if section.settings.show_bar -%}
+    <header class="kiosk-menu__bar">
+      {%- if section.settings.logo -%}
+        {{ section.settings.logo | image_url: height: 120 | image_tag: height: 60, class: 'kiosk-menu__logo', alt: shop.name }}
+      {%- else -%}
+        <span class="kiosk-menu__brand">{{ shop.name }}</span>
+      {%- endif -%}
+      {%- if section.settings.subtitle != blank -%}
+        <span class="kiosk-menu__subtitle">{{ section.settings.subtitle }}</span>
+      {%- endif -%}
+    </header>
+  {%- endif -%}
+
+  <div class="kiosk-menu__body">
+    <nav class="kiosk-menu__nav" aria-label="{{ section.settings.nav_label | escape }}">
+      <span class="kiosk-menu__nav-label">{{ section.settings.nav_label }}</span>
+      {%- for menu_collection in menu_collections -%}
+        <a
+          href="{{ menu_collection.url }}"
+          class="kiosk-menu__collection"
+          data-kiosk-collection="{{ menu_collection.handle }}"
+          {% if forloop.first %}aria-current="page"{% endif %}
+        >
+          <span>{{ menu_collection.title }}</span>
+          <span class="kiosk-menu__collection-count">{{ menu_collection.products_count }}</span>
+        </a>
+      {%- endfor -%}
+    </nav>
+
+    <main class="kiosk-menu__main" data-kiosk-menu-main>
+      {%- if first_collection -%}
+        <div class="kiosk-menu__panel" data-kiosk-panel="{{ first_collection.handle }}">
+          {%- paginate first_collection.products by 24 -%}
+            {%- liquid
+              assign next_page = blank
+              if paginate.next
+                assign next_page = paginate.current_page | plus: 1
+              endif
+            -%}
+            {%- render 'kiosk-menu-products', collection: first_collection, products: first_collection.products, next_page: next_page -%}
+          {%- endpaginate -%}
+        </div>
+      {%- else -%}
+        <p class="kiosk-menu__empty">
+          {%- if request.design_mode -%}Choose the collections to show in this section's settings.{%- endif -%}
+        </p>
+      {%- endif -%}
+    </main>
+  </div>
+
+  {%- render 'kiosk-menu-dialog', settings: section.settings -%}
+</kiosk-menu>
+
+{% schema %}
+{
+  "name": "Kiosk: menu",
+  "tag": "section",
+  "class": "kiosk-section-menu",
+  "settings": [
+    { "type": "collection_list", "id": "collections", "label": "Collections in the sidebar", "limit": 30, "info": "Shown in this order. 24 products load at a time." },
+    { "type": "text", "id": "nav_label", "label": "Sidebar heading", "default": "MENU" },
+    { "type": "header", "content": "Top bar" },
+    { "type": "checkbox", "id": "show_bar", "label": "Show the top bar", "default": true },
+    { "type": "image_picker", "id": "logo", "label": "Logo", "info": "Empty = the store name." },
+    { "type": "text", "id": "subtitle", "label": "Subtitle", "default": "Tap a product to choose and add it" },
+    { "type": "header", "content": "Product pop-up" },
+    { "type": "text", "id": "popup_hint", "label": "Hint under the title", "default": "Tick everything you want, then add them all at once" },
+    { "type": "text", "id": "label_add", "label": "Add button", "default": "Add [count] to cart · [total]", "info": "[count] and [total] are filled in." },
+    { "type": "text", "id": "label_none", "label": "Add button when nothing is ticked", "default": "Tick at least one item" },
+    { "type": "text", "id": "label_adding", "label": "Add button while adding", "default": "Adding…" },
+    { "type": "text", "id": "label_sold_out", "label": "Sold out", "default": "Sold out" },
+    { "type": "text", "id": "label_quantity", "label": "Quantity (products without options)", "default": "Quantity" },
+    { "type": "text", "id": "label_cancel", "label": "Cancel button", "default": "Cancel" },
+    { "type": "text", "id": "msg_load_error", "label": "Could not load", "default": "This couldn’t be loaded. Please try again." },
+    { "type": "text", "id": "msg_add_error", "label": "Could not add", "default": "These items couldn’t be added. Please try again." }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk: menu" }]
+}
+{% endschema %}

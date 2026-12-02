@@ -1,0 +1,40 @@
+{%- comment -%}
+  One product card on the kiosk menu. Param: product.
+  Tapping it opens the pick-several pop-up (kiosk-menu.js reads data-kiosk-product).
+  Sold-out products are shown but can't be opened.
+{%- endcomment -%}
+{%- liquid
+  assign sold_out = false
+  unless product.available
+    assign sold_out = true
+  endunless
+-%}
+<li class="kiosk-menu-card-wrap">
+  <button
+    type="button"
+    class="kiosk-menu-card"
+    data-kiosk-product="{{ product.handle }}"
+    aria-haspopup="dialog"
+    {% if sold_out %}disabled aria-disabled="true"{% endif %}
+  >
+    <span class="kiosk-menu-card__media">
+      {%- if product.featured_image -%}
+        {{ product.featured_image | image_url: width: 480, height: 480, crop: 'center' | image_tag: loading: 'lazy', widths: '240,360,480', sizes: '(min-width: 1200px) 260px, (min-width: 768px) 30vw, 45vw', alt: product.featured_image.alt | default: product.title }}
+      {%- else -%}
+        {% render 'kiosk-icon', icon: 'image', size: 56 %}
+      {%- endif -%}
+      {%- if sold_out -%}
+        <span class="kiosk-menu-card__badge">Sold out</span>
+      {%- endif -%}
+    </span>
+    <span class="kiosk-menu-card__body">
+      <span class="kiosk-menu-card__title">{{ product.title }}</span>
+      <span class="kiosk-menu-card__price">
+        {%- if product.price_varies -%}From {{ product.price_min | money }}{%- else -%}{{ product.price | money }}{%- endif -%}
+      </span>
+      {%- unless product.has_only_default_variant -%}
+        <span class="kiosk-menu-card__hint">{{ product.options | join: ' · ' }}</span>
+      {%- endunless -%}
+    </span>
+  </button>
+</li>

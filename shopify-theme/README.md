@@ -46,6 +46,26 @@ out is sent to the Shopify customer login and back (not inside the theme editor)
 Until the app and Laravel are running, the page works (cart, validation, change flavour)
 but "Place order" shows an error.
 
+## Menu page (collections + pick several)
+
+Files: `templates/page.kiosk-menu.json`, `sections/kiosk-menu.liquid`,
+`sections/kiosk-menu-grid.liquid` (internal, fetched by the page), `snippets/kiosk-menu-products.liquid`,
+`snippets/kiosk-menu-card.liquid`, `snippets/kiosk-menu-dialog.liquid`, `assets/kiosk-menu.js`,
+`assets/kiosk-menu.css` (also needs `kiosk-checkout.css` and `snippets/kiosk-icon.liquid`).
+
+1. Upload the files (snippets first, then assets, then sections, then the template).
+2. Pages → Add page (e.g. "Menu"), template **kiosk-menu**.
+3. Customize → that page → "Kiosk: menu" → pick the **collections** for the sidebar (in order),
+   logo and texts.
+
+How it stays fast: only the first collection's first 24 products are in the page; other
+collections and further pages load from `kiosk-menu-grid` (Section Rendering API) when
+tapped / scrolled and stay in memory; a product's options load only when it is tapped
+(`/products/{handle}.js`); images are lazy-loaded at card size. In the pop-up the customer
+ticks several variants (sold-out ones are struck out and can't be ticked), sets each quantity
+and adds them all with one `/cart/add.js` request; if stock is short Shopify refuses the whole
+request and the pop-up shows why. The floating cart updates itself.
+
 ## Success page and receipt printer
 
 1. Pages → Add page → title "Order placed", handle **order-success**, template

@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "menu": {
+      "type": "kiosk-menu",
+      "settings": {}
+    }
+  },
+  "order": ["menu"]
+}

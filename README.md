@@ -51,6 +51,10 @@ sequenceDiagram
 - **Shopify theme included** (`shopify-theme/`) — sections editable in the theme editor:
   cart with quantity / variant changes, customer form, payment dialogs, success page and an
   80 mm thermal receipt.
+- **Touch menu page** — collections sidebar, products loaded 24 at a time through the
+  Section Rendering API and kept in memory, and a pop-up to tick several variants (sold-out
+  ones struck out) with their own quantities, added in one `/cart/add.js` call; the theme's
+  mini-cart is refreshed in place without touching theme files.
 
 ## Tests
 

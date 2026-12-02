@@ -1,0 +1,31 @@
+{%- comment -%}
+  Pick-several pop-up for the kiosk menu, filled by kiosk-menu.js from /products/{handle}.js.
+  Param: settings (the kiosk-menu section's settings).
+{%- endcomment -%}
+<dialog class="kiosk-dialog kiosk-pick-dialog" data-kiosk-pick-dialog aria-labelledby="KioskPickTitle">
+  <div class="kiosk-pick">
+    <div class="kiosk-pick__head">
+      <div class="kiosk-pick__media" data-kiosk-pick-media></div>
+      <div class="kiosk-pick__heading">
+        <h2 class="kiosk-pick__title" id="KioskPickTitle" data-kiosk-pick-title></h2>
+        {%- if settings.popup_hint != blank -%}
+          <span class="kiosk-muted">{{ settings.popup_hint }}</span>
+        {%- endif -%}
+      </div>
+      <button type="button" class="kiosk-icon-button" data-kiosk-pick-close aria-label="{{ settings.label_cancel | escape }}">
+        {% render 'kiosk-icon', icon: 'close', size: 24 %}
+      </button>
+    </div>
+
+    <div class="kiosk-pick__body" data-kiosk-pick-body>
+      <span class="kiosk-spinner" aria-hidden="true"></span>
+    </div>
+
+    <p class="kiosk-alert kiosk-alert--error kiosk-pick__error" data-kiosk-pick-error role="alert" hidden></p>
+
+    <div class="kiosk-pick__actions">
+      <button type="button" class="kiosk-button kiosk-button--outline" data-kiosk-pick-close>{{ settings.label_cancel }}</button>
+      <button type="button" class="kiosk-button kiosk-button--primary" data-kiosk-pick-add disabled></button>
+    </div>
+  </div>
+</dialog>

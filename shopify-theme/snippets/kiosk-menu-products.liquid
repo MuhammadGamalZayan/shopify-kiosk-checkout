@@ -1,0 +1,26 @@
+{%- comment -%}
+  One page of a collection's products for the kiosk menu.
+  Params: collection, products (already paginated), next_page (number, or blank when last page).
+  Used by the menu page (first collection, server-rendered) and by the kiosk-menu-grid
+  section (every other collection / next pages, fetched by kiosk-menu.js).
+{%- endcomment -%}
+<div class="kiosk-menu__head">
+  <h1 class="kiosk-menu__title">{{ collection.title }}</h1>
+  <span class="kiosk-menu__count">{{ collection.products_count }} products</span>
+</div>
+
+{%- if products.size > 0 -%}
+  <ul class="kiosk-menu__grid" role="list" data-kiosk-grid>
+    {%- for product in products -%}
+      {%- render 'kiosk-menu-card', product: product -%}
+    {%- endfor -%}
+  </ul>
+{%- else -%}
+  <p class="kiosk-menu__empty">No products here yet.</p>
+{%- endif -%}
+
+{%- if next_page != blank -%}
+  <div class="kiosk-menu__more" data-kiosk-more data-collection="{{ collection.handle }}" data-next-page="{{ next_page }}">
+    <span class="kiosk-spinner" aria-hidden="true"></span>
+  </div>
+{%- endif -%}
