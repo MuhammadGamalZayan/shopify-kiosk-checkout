@@ -1,0 +1,118 @@
+{%- comment -%}
+  One order line on the kiosk checkout.
+  Params: item (line_item), show_notes (bool), notes_label, notes_placeholder, change_label.
+
+  Flavours / sizes are Shopify variants. A product with more than one variant gets a
+  "Change" button and its variants as JSON, which kiosk-checkout.js uses to open the
+  change dialog (only combinations that exist and are in stock can be picked).
+{%- endcomment -%}
+{%- liquid
+  assign product = item.product
+  assign title = product.title | default: item.title
+  assign can_change = false
+  if product and product.has_only_default_variant == false and product.variants.size > 1
+    assign can_change = true
+  endif
+-%}
+<li class="kiosk-line" data-line-key="{{ item.key }}" data-variant-id="{{ item.variant_id }}" data-quantity="{{ item.quantity }}">
+  <div class="kiosk-line__media">
+    {%- if item.image -%}
+      {{ item.image | image_url: width: 240, height: 240, crop: 'center' | image_tag: width: 120, height: 120, loading: 'lazy', alt: title }}
+    {%- else -%}
+      {% render 'kiosk-icon', icon: 'image', size: 44 %}
+    {%- endif -%}
+  </div>
+
+  <div class="kiosk-line__info">
+    <h3 class="kiosk-line__title">{{ title }}</h3>
+
+    {%- capture chips -%}
+      {%- unless product.has_only_default_variant -%}
+        {%- for option in item.options_with_values -%}
+          <li class="kiosk-chip">
+            <span class="kiosk-visually-hidden">{{ option.name }}: </span>{{ option.value }}
+          </li>
+        {%- endfor -%}
+      {%- endunless -%}
+      {%- for property in item.properties -%}
+        {%- assign first_char = property.first | slice: 0 -%}
+        {%- if property.last != blank and first_char != '_' -%}
+          <li class="kiosk-chip">
+            <span class="kiosk-visually-hidden">{{ property.first }}: </span>{{ property.last }}
+          </li>
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endcapture -%}
+
+    {%- if chips != blank or can_change -%}
+      <div class="kiosk-line__options">
+        {%- if chips != blank -%}
+          <ul class="kiosk-line__chips" role="list">{{ chips }}</ul>
+        {%- endif -%}
+        {%- if can_change -%}
+          <button type="button" class="kiosk-chip-button" data-kiosk-change aria-haspopup="dialog">
+            {{ change_label }}<span class="kiosk-visually-hidden"> {{ title }}</span>
+          </button>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+
+    {%- if show_notes -%}
+      <label class="kiosk-line__note">
+        <span>{{ notes_label }}</span>
+        <input
+          type="text"
+          class="kiosk-input kiosk-input--dashed"
+          data-kiosk-line-note
+          maxlength="200"
+          autocomplete="off"
+          placeholder="{{ notes_placeholder | escape }}"
+        >
+      </label>
+    {%- endif -%}
+  </div>
+
+  <div class="kiosk-stepper" role="group" aria-label="Quantity of {{ title | escape }}">
+    <button
+      type="button"
+      class="kiosk-stepper__button"
+      data-kiosk-qty="-1"
+      aria-label="Decrease quantity"
+      {% if item.quantity <= 1 %}disabled{% endif %}
+    >−</button>
+    <output class="kiosk-stepper__value" aria-live="polite">{{ item.quantity }}</output>
+    <button type="button" class="kiosk-stepper__button" data-kiosk-qty="1" aria-label="Increase quantity">+</button>
+  </div>
+
+  <div class="kiosk-line__price">
+    <span class="kiosk-line__total">{{ item.final_line_price | money }}</span>
+    {%- if item.quantity > 1 -%}
+      <span class="kiosk-line__unit">{{ item.final_price | money }} each</span>
+    {%- endif -%}
+  </div>
+
+  <button type="button" class="kiosk-line__remove" data-kiosk-remove aria-label="Remove {{ title | escape }}">
+    {% render 'kiosk-icon', icon: 'trash', size: 26 %}
+  </button>
+
+  {%- if can_change -%}
+    <script type="application/json" data-kiosk-variant-data>
+      {
+        "title": {{ title | json }},
+        "image": {% if product.featured_image %}{{ product.featured_image | image_url: width: 320, height: 320, crop: 'center' | json }}{% else %}null{% endif %},
+        "options": {{ product.options | json }},
+        "variants": [
+          {%- for variant in product.variants -%}
+            {
+              "id": {{ variant.id }},
+              "options": {{ variant.options | json }},
+              "available": {{ variant.available | json }},
+              "price": {{ variant.price | json }},
+              "image": {% if variant.featured_image %}{{ variant.featured_image | image_url: width: 320, height: 320, crop: 'center' | json }}{% else %}null{% endif %}
+            }{%- unless forloop.last -%},{%- endunless -%}
+          {%- endfor -%}
+        ]
+      }
+    </script>
+  {%- endif -%}
+</li>

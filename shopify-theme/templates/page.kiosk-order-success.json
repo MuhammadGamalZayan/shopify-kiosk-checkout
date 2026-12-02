@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "success": {
+      "type": "kiosk-order-success",
+      "settings": {}
+    }
+  },
+  "order": ["success"]
+}

@@ -1,0 +1,44 @@
+{
+  "sections": {
+    "banner": {
+      "type": "kiosk-checkout-banner",
+      "settings": {}
+    },
+    "cart": {
+      "type": "kiosk-checkout-cart",
+      "settings": {}
+    },
+    "summary": {
+      "type": "kiosk-checkout-summary",
+      "settings": {}
+    },
+    "customer": {
+      "type": "kiosk-checkout-customer",
+      "settings": {}
+    },
+    "payment": {
+      "type": "kiosk-checkout-payment",
+      "blocks": {
+        "cash": {
+          "type": "method",
+          "settings": {
+            "method": "cash",
+            "title": "Pay at the cashier",
+            "subtitle": "Cash — show your order number"
+          }
+        },
+        "card": {
+          "type": "method",
+          "settings": {
+            "method": "card",
+            "title": "Pay by card",
+            "subtitle": "On the card machine next to the screen"
+          }
+        }
+      },
+      "block_order": ["cash", "card"],
+      "settings": {}
+    }
+  },
+  "order": ["banner", "cart", "summary", "customer", "payment"]
+}

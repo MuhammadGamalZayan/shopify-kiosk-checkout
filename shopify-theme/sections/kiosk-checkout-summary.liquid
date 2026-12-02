@@ -1,0 +1,43 @@
+{%- comment -%}
+  Kiosk checkout: order total card. Re-rendered by kiosk-checkout.js when the cart changes.
+  The real amount is recalculated by Laravel from Shopify prices; this is display only.
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+
+<div
+  class="kiosk-section kiosk-summary-section"
+  data-kiosk-rerender
+  data-section-id="{{ section.id }}"
+  style="--kiosk-pt: {{ section.settings.padding_top }}px; --kiosk-pb: {{ section.settings.padding_bottom }}px;"
+>
+  <div class="kiosk-container">
+    {%- if cart.item_count > 0 -%}
+      <section class="kiosk-summary" aria-label="{{ section.settings.label | escape }}">
+        <div class="kiosk-summary__text">
+          <span class="kiosk-summary__label">{{ section.settings.label }}</span>
+          {%- if section.settings.tax_note != blank -%}
+            <span class="kiosk-summary__note">{{ section.settings.tax_note }}</span>
+          {%- endif -%}
+        </div>
+        <span class="kiosk-summary__total" aria-live="polite">{{ cart.total_price | money }}</span>
+      </section>
+    {%- endif -%}
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Kiosk checkout: total",
+  "tag": "section",
+  "class": "kiosk-section-summary",
+  "settings": [
+    { "type": "text", "id": "label", "label": "Label", "default": "Order total" },
+    { "type": "text", "id": "tax_note", "label": "Note under the label", "default": "Prices include VAT" },
+    { "type": "range", "id": "padding_top", "label": "Top spacing", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 },
+    { "type": "range", "id": "padding_bottom", "label": "Bottom spacing", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk checkout: total" }]
+}
+{% endschema %}

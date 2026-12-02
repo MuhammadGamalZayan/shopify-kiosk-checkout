@@ -1,0 +1,35 @@
+{%- comment -%}
+  Sends a visitor who is not signed in to the Shopify customer login page, then back here.
+  Rendered at the top of every kiosk section, so it still works if a section is removed
+  (the output repeats harmlessly). Skipped inside the theme editor.
+
+  This is a convenience, not the security boundary: Liquid can't send an HTTP redirect,
+  so the page content is hidden and the browser is redirected. The real check is in
+  Laravel, which refuses any request whose App Proxy signature doesn't carry a signed-in
+  kiosk customer.
+{%- endcomment -%}
+{%- if customer == null and request.design_mode == false -%}
+  {%- liquid
+    assign return_path = request.path
+    assign login_url = routes.account_login_url
+    if login_url contains '?'
+      assign separator = '&'
+    else
+      assign separator = '?'
+    endif
+    assign encoded_return = return_path | url_encode
+    # return_url: classic customer accounts; return_to: new customer accounts.
+    assign redirect_url = login_url | append: separator | append: 'return_url=' | append: encoded_return | append: '&return_to=' | append: encoded_return
+  -%}
+  <meta http-equiv="refresh" content="0;url={{ redirect_url | escape }}">
+  <style>
+    .kiosk-section, .kiosk-banner, .kiosk-section-cart, .kiosk-section-summary,
+    .kiosk-section-customer, .kiosk-section-payment { display: none !important; }
+  </style>
+  <script>
+    if (!window.__kioskLoginRedirect) {
+      window.__kioskLoginRedirect = true;
+      window.location.replace({{ redirect_url | json }});
+    }
+  </script>
+{%- endif -%}

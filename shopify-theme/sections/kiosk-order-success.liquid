@@ -1,0 +1,165 @@
+{%- comment -%}
+  Kiosk: order placed — success page + 80 mm receipt (SPRT POS88: 72 mm print width).
+
+  The page reads the order from Laravel through the App Proxy:
+  GET {proxy path}/checkouts/{id}   (id = ?checkout= in the URL).
+  Only the kiosk that placed the order can read it. The cart is cleared here again
+  (the checkout page already clears it before coming here).
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'kiosk-checkout.js' | asset_url }}" defer="defer"></script>
+
+{%- liquid
+  assign proxy_path = section.settings.proxy_path | strip | default: '/apps/kiosk'
+  assign menu_url = section.settings.menu_url | default: '/pages/product-categories'
+-%}
+
+<kiosk-order-success
+  class="kiosk-section kiosk-success"
+  style="--kiosk-pt: 0px; --kiosk-pb: 40px;"
+  data-proxy-path="{{ proxy_path | escape }}"
+  data-menu-url="{{ menu_url | escape }}"
+  data-return-seconds="{{ section.settings.return_seconds }}"
+  data-auto-print="{{ section.settings.auto_print }}"
+  data-label-paid="{{ section.settings.label_paid | escape }}"
+  data-label-pending="{{ section.settings.label_pending | escape }}"
+  data-label-tax="{{ section.settings.label_tax | escape }}"
+  data-thanks="{{ section.settings.thanks | escape }}"
+  data-subtitle="{{ section.settings.subtitle | escape }}"
+  data-paid-waiting="{{ section.settings.paid_waiting | escape }}"
+  data-not-found="{{ section.settings.not_found | escape }}"
+>
+  <header class="kiosk-success__banner">
+    <span class="kiosk-success__check" aria-hidden="true">{% render 'kiosk-icon', icon: 'check', size: 56 %}</span>
+    <h1 class="kiosk-success__title" data-kiosk-success-title>{{ section.settings.loading_title }}</h1>
+    <p class="kiosk-success__subtitle" data-kiosk-success-subtitle></p>
+  </header>
+
+  <div class="kiosk-container">
+    {%- comment -%} Loading / error state {%- endcomment -%}
+    <div class="kiosk-success__state" data-kiosk-success-state>
+      <span class="kiosk-spinner" aria-hidden="true"></span>
+      <p class="kiosk-muted" data-kiosk-success-state-text>{{ section.settings.loading_text }}</p>
+      <a href="{{ menu_url }}" class="kiosk-button kiosk-button--primary" data-kiosk-success-state-button hidden>{{ section.settings.new_order }}</a>
+    </div>
+
+    <div class="kiosk-success__layout" data-kiosk-success-content hidden>
+      <section class="kiosk-success__main" aria-label="{{ section.settings.items_heading | escape }}">
+        <div class="kiosk-success__card kiosk-success__summary">
+          <div>
+            <span class="kiosk-muted">{{ section.settings.order_number_label }}</span>
+            <strong class="kiosk-success__number" data-kiosk-success-number></strong>
+          </div>
+          <div class="kiosk-success__payment">
+            <span class="kiosk-muted">{{ section.settings.payment_label }}</span>
+            <span class="kiosk-badge" data-kiosk-success-payment></span>
+          </div>
+        </div>
+
+        <div class="kiosk-success__instruction">
+          {% render 'kiosk-icon', icon: 'arrow-right', size: 48 %}
+          <strong data-kiosk-success-instruction></strong>
+        </div>
+
+        <div class="kiosk-success__card">
+          <h2 class="kiosk-heading">{{ section.settings.items_heading }}</h2>
+          <ul class="kiosk-success__lines" role="list" data-kiosk-success-lines></ul>
+          <div class="kiosk-success__row kiosk-muted" data-kiosk-success-tax-row hidden>
+            <span>{{ section.settings.label_tax }}</span><span data-kiosk-success-tax></span>
+          </div>
+          <div class="kiosk-success__row kiosk-success__total">
+            <span>{{ section.settings.total_label }}</span><strong data-kiosk-success-total></strong>
+          </div>
+        </div>
+
+        <div class="kiosk-success__actions">
+          <button type="button" class="kiosk-button kiosk-button--primary kiosk-button--xl" data-kiosk-print>
+            {% render 'kiosk-icon', icon: 'printer', size: 28 %}
+            {{ section.settings.print_label }}
+          </button>
+          <a href="{{ menu_url }}" class="kiosk-button kiosk-button--outline kiosk-button--xl">{{ section.settings.new_order }}</a>
+        </div>
+        {%- if section.settings.return_seconds > 0 -%}
+          <p class="kiosk-muted kiosk-success__countdown" aria-live="polite">
+            {{ section.settings.return_text_before }} <strong data-kiosk-success-countdown>{{ section.settings.return_seconds }}</strong> {{ section.settings.return_text_after }}
+          </p>
+        {%- endif -%}
+      </section>
+
+      {%- comment -%} The receipt: shown as a preview on screen, the only thing printed. {%- endcomment -%}
+      <aside class="kiosk-success__receipt-wrap" aria-label="{{ section.settings.receipt_label | escape }}">
+        <span class="kiosk-success__receipt-caption">{{ section.settings.receipt_label }}</span>
+        <div class="kiosk-receipt" data-kiosk-receipt>
+          <div class="kiosk-receipt__center">
+            <strong class="kiosk-receipt__brand">{{ section.settings.receipt_brand }}</strong>
+            <span data-kiosk-receipt-branch></span>
+            <span data-kiosk-receipt-date></span>
+          </div>
+          <hr class="kiosk-receipt__rule">
+          <div class="kiosk-receipt__center">
+            <span>{{ section.settings.receipt_order_label }}</span>
+            <strong class="kiosk-receipt__number" data-kiosk-receipt-number></strong>
+            <span data-kiosk-receipt-customer></span>
+          </div>
+          <hr class="kiosk-receipt__rule">
+          <div data-kiosk-receipt-lines></div>
+          <hr class="kiosk-receipt__rule">
+          <div class="kiosk-receipt__row" data-kiosk-receipt-tax-row hidden>
+            <span>{{ section.settings.label_tax }}</span><span data-kiosk-receipt-tax></span>
+          </div>
+          <div class="kiosk-receipt__row kiosk-receipt__total">
+            <span>{{ section.settings.total_label }}</span><span data-kiosk-receipt-total></span>
+          </div>
+          <div class="kiosk-receipt__row">
+            <span>{{ section.settings.payment_label }}</span><span data-kiosk-receipt-payment></span>
+          </div>
+          <hr class="kiosk-receipt__rule">
+          <p class="kiosk-receipt__center" data-kiosk-receipt-instruction></p>
+          {%- if section.settings.receipt_footer != blank -%}
+            <p class="kiosk-receipt__center">{{ section.settings.receipt_footer }}</p>
+          {%- endif -%}
+        </div>
+      </aside>
+    </div>
+  </div>
+</kiosk-order-success>
+
+{% schema %}
+{
+  "name": "Kiosk: order placed",
+  "tag": "section",
+  "class": "kiosk-section-success",
+  "settings": [
+    { "type": "text", "id": "proxy_path", "label": "App proxy path", "default": "/apps/kiosk" },
+    { "type": "url", "id": "menu_url", "label": "Menu link", "info": "Empty = /pages/product-categories" },
+    { "type": "range", "id": "return_seconds", "label": "Go back to the menu after", "min": 0, "max": 180, "step": 5, "unit": "s", "default": 45, "info": "0 = stay on this page." },
+    { "type": "checkbox", "id": "auto_print", "label": "Print the receipt automatically", "default": false, "info": "Prints without a dialog only when the kiosk browser runs with --kiosk-printing." },
+    { "type": "header", "content": "Texts" },
+    { "type": "text", "id": "loading_title", "label": "Title while loading", "default": "Placing your order…" },
+    { "type": "text", "id": "loading_text", "label": "Text while loading", "default": "Getting your order details…" },
+    { "type": "text", "id": "thanks", "label": "Thank-you title", "default": "Thank you, [name]!", "info": "[name] = the customer's name." },
+    { "type": "text", "id": "subtitle", "label": "Subtitle", "default": "Your order has been placed. We’ve sent the details by SMS." },
+    { "type": "text", "id": "order_number_label", "label": "Order number label", "default": "Order number" },
+    { "type": "text", "id": "payment_label", "label": "Payment label", "default": "Payment" },
+    { "type": "text", "id": "label_paid", "label": "Paid by card", "default": "Paid by card" },
+    { "type": "text", "id": "label_pending", "label": "Pay at the cashier", "default": "Pay at the cashier" },
+    { "type": "text", "id": "items_heading", "label": "Items heading", "default": "Your items" },
+    { "type": "text", "id": "label_tax", "label": "Tax label", "default": "Includes VAT" },
+    { "type": "text", "id": "total_label", "label": "Total label", "default": "Total" },
+    { "type": "text", "id": "print_label", "label": "Print button", "default": "Print receipt" },
+    { "type": "text", "id": "new_order", "label": "New order button", "default": "Start a new order" },
+    { "type": "text", "id": "return_text_before", "label": "Countdown text (before)", "default": "This screen goes back to the menu in" },
+    { "type": "text", "id": "return_text_after", "label": "Countdown text (after)", "default": "seconds." },
+    { "type": "text", "id": "paid_waiting", "label": "Card paid, order number on its way", "default": "Your payment was received. Your order number will appear here in a moment and is also sent by SMS." },
+    { "type": "text", "id": "not_found", "label": "Order not found", "default": "We couldn’t find this order. Please ask a member of staff." },
+    { "type": "header", "content": "Receipt (80 mm)" },
+    { "type": "text", "id": "receipt_label", "label": "Preview caption", "default": "Printed receipt" },
+    { "type": "text", "id": "receipt_brand", "label": "Brand line", "default": "YOUR BRAND" },
+    { "type": "text", "id": "receipt_order_label", "label": "Order label", "default": "ORDER" },
+    { "type": "text", "id": "receipt_footer", "label": "Footer", "default": "Thank you!" }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk: order placed" }]
+}
+{% endschema %}

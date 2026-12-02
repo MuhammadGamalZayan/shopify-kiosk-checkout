@@ -1,0 +1,92 @@
+{%- comment -%}
+  Kiosk checkout: the customer's name and Egyptian mobile number.
+  These are the only details the customer types. Laravel validates them again.
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'kiosk-checkout.js' | asset_url }}" defer="defer"></script>
+
+<kiosk-customer-form
+  class="kiosk-section"
+  style="--kiosk-pt: {{ section.settings.padding_top }}px; --kiosk-pb: {{ section.settings.padding_bottom }}px;"
+  data-msg-name-required="{{ section.settings.msg_name_required | escape }}"
+  data-msg-phone-length="{{ section.settings.msg_phone_length | escape }}"
+  data-msg-phone-prefix="{{ section.settings.msg_phone_prefix | escape }}"
+  data-msg-phone-operator="{{ section.settings.msg_phone_operator | escape }}"
+  data-msg-phone-ok="{{ section.settings.msg_phone_ok | escape }}"
+>
+  <div class="kiosk-container">
+    <section class="kiosk-card kiosk-customer" aria-labelledby="KioskCustomerHeading-{{ section.id }}">
+      <div class="kiosk-customer__intro">
+        <h2 class="kiosk-heading" id="KioskCustomerHeading-{{ section.id }}">{{ section.settings.heading }}</h2>
+        {%- if section.settings.text != blank -%}
+          <p class="kiosk-muted">{{ section.settings.text }}</p>
+        {%- endif -%}
+      </div>
+
+      <div class="kiosk-customer__fields">
+        <div class="kiosk-field">
+          <label class="kiosk-field__label" for="KioskName-{{ section.id }}">{{ section.settings.name_label }}</label>
+          <input
+            id="KioskName-{{ section.id }}"
+            class="kiosk-input"
+            type="text"
+            name="name"
+            data-kiosk-name
+            maxlength="60"
+            autocomplete="off"
+            autocapitalize="words"
+            placeholder="{{ section.settings.name_placeholder | escape }}"
+            aria-describedby="KioskNameMsg-{{ section.id }}"
+            required
+          >
+          <span class="kiosk-field__message" id="KioskNameMsg-{{ section.id }}" data-kiosk-name-message aria-live="polite"></span>
+        </div>
+
+        <div class="kiosk-field">
+          <label class="kiosk-field__label" for="KioskPhone-{{ section.id }}">{{ section.settings.phone_label }}</label>
+          <input
+            id="KioskPhone-{{ section.id }}"
+            class="kiosk-input kiosk-input--phone"
+            type="tel"
+            name="phone"
+            data-kiosk-phone
+            inputmode="numeric"
+            maxlength="11"
+            autocomplete="off"
+            placeholder="01XXXXXXXXX"
+            aria-describedby="KioskPhoneMsg-{{ section.id }}"
+            required
+          >
+          <span class="kiosk-field__message" id="KioskPhoneMsg-{{ section.id }}" data-kiosk-phone-message aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+  </div>
+</kiosk-customer-form>
+
+{% schema %}
+{
+  "name": "Kiosk checkout: customer",
+  "tag": "section",
+  "class": "kiosk-section-customer",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "One last step" },
+    { "type": "text", "id": "text", "label": "Text", "default": "We’ll call your name and send your order number by SMS." },
+    { "type": "text", "id": "name_label", "label": "Name label", "default": "Your name" },
+    { "type": "text", "id": "name_placeholder", "label": "Name placeholder", "default": "Your name" },
+    { "type": "text", "id": "phone_label", "label": "Phone label", "default": "Mobile number" },
+    { "type": "header", "content": "Messages" },
+    { "type": "text", "id": "msg_name_required", "label": "Name missing", "default": "Please enter your name" },
+    { "type": "text", "id": "msg_phone_length", "label": "Phone too short", "default": "Enter all 11 digits" },
+    { "type": "text", "id": "msg_phone_prefix", "label": "Phone doesn't start with 01", "default": "Must start with 01" },
+    { "type": "text", "id": "msg_phone_operator", "label": "Unknown operator", "default": "This is not an Egyptian mobile number" },
+    { "type": "text", "id": "msg_phone_ok", "label": "Phone valid", "default": "Looks good" },
+    { "type": "header", "content": "Spacing" },
+    { "type": "range", "id": "padding_top", "label": "Top", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 },
+    { "type": "range", "id": "padding_bottom", "label": "Bottom", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk checkout: customer" }]
+}
+{% endschema %}

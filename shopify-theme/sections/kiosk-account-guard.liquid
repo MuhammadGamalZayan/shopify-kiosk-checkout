@@ -1,0 +1,52 @@
+{%- comment -%}
+  Kiosk: account guard — for the customer login and register templates.
+  Kiosk accounts are created by staff in Shopify admin, so customers never register here.
+
+  Mode "redirect": the register page sends everyone to the login page.
+  Mode "hide_links": hides every "Create account" link on the page (e.g. on the login page).
+
+  This only tidies the storefront. The security boundary is Laravel, which accepts
+  orders only from customers registered as kiosks.
+{%- endcomment -%}
+{%- unless request.design_mode -%}
+  {%- if section.settings.mode == 'redirect' -%}
+    {%- assign login_url = routes.account_login_url -%}
+    <meta http-equiv="refresh" content="0;url={{ login_url | escape }}">
+    <style>main, #MainContent, .shopify-section:not(.kiosk-section-account-guard) { visibility: hidden !important; }</style>
+    <script>window.location.replace({{ login_url | json }});</script>
+  {%- else -%}
+    <style>
+      a[href*="/account/register"],
+      a[href*="/customer_authentication/register"],
+      [data-kiosk-hide-register] { display: none !important; }
+    </style>
+  {%- endif -%}
+{%- else -%}
+  <div style="padding: 12px 16px; margin: 12px; border: 2px dashed #B5743A; border-radius: 12px; background: #FFF4E6; color: #3B2A1B; font-size: 14px;">
+    Kiosk account guard —
+    {% if section.settings.mode == 'redirect' %}visitors are sent to the login page.{% else %}"Create account" links are hidden.{% endif %}
+    (Only shown in the theme editor.)
+  </div>
+{%- endunless -%}
+
+{% schema %}
+{
+  "name": "Kiosk: account guard",
+  "tag": "div",
+  "class": "kiosk-section-account-guard",
+  "settings": [
+    {
+      "type": "select",
+      "id": "mode",
+      "label": "What to do",
+      "options": [
+        { "value": "redirect", "label": "Send visitors to the login page (register page)" },
+        { "value": "hide_links", "label": "Hide \"Create account\" links (login page)" }
+      ],
+      "default": "hide_links"
+    }
+  ],
+  "enabled_on": { "templates": ["customers/login", "customers/register"] },
+  "presets": [{ "name": "Kiosk: account guard" }]
+}
+{% endschema %}

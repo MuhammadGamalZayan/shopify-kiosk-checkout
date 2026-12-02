@@ -1,0 +1,66 @@
+/*
+ * ------------------------------------------------------------
+ * IMPORTANT: The contents of this file are auto-generated.
+ *
+ * This file may be updated by the Shopify admin theme editor
+ * or related systems. Please exercise caution as any changes
+ * made to this file may be overwritten.
+ * ------------------------------------------------------------
+ */
+{
+  "sections": {
+    "kiosk_account_guard": {
+      "type": "kiosk-account-guard",
+      "settings": {
+        "mode": "redirect"
+      }
+    },
+    "page-heading": {
+      "type": "page-heading",
+      "disabled": true,
+      "blocks": {
+        "breadcrumb_BXeJNz": {
+          "type": "breadcrumb",
+          "settings": {}
+        },
+        "heading_RzfXCG": {
+          "type": "heading",
+          "settings": {
+            "page_title": "Create account",
+            "header_size": "default"
+          }
+        },
+        "description_APQ9Vd": {
+          "type": "description",
+          "settings": {
+            "description": "<p>Join now for exclusive deals, personalized recommendations, and early sale access.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "breadcrumb_BXeJNz",
+        "heading_RzfXCG",
+        "description_APQ9Vd"
+      ],
+      "settings": {
+        "section_width": "stretch_width",
+        "color_scheme": "",
+        "alignment": "center",
+        "overlay_opacity": 0,
+        "height": "adapt",
+        "padding_top": 40,
+        "padding_bottom": 0
+      }
+    },
+    "main": {
+      "type": "main-register",
+      "disabled": true,
+      "settings": {}
+    }
+  },
+  "order": [
+    "kiosk_account_guard",
+    "page-heading",
+    "main"
+  ]
+}

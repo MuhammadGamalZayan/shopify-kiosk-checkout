@@ -1,0 +1,133 @@
+{%- comment -%}
+  Floating cart button: shown on every page except the kiosk checkout (/pages/checkouts)
+  and the order-placed page (/pages/order-success).
+  Tap → opens the theme's (Glozin) cart drawer by adding the class "open" to:
+    .minicart.open_drawer.bls-image-js
+    .minicart__wrapper.bls__drawer
+  and "open-drawer open-minicart" to <html>.
+  The drawer's close button (.close-cart-button) or its overlay (.overlayminicart) removes all of them.
+
+  Install: in layout/theme.liquid, just before </body>:
+    {% render 'kiosk-floating-cart' %}
+
+  The count follows the cart: it re-reads /cart.js after any cart add/change/update/clear
+  made on the page (theme or kiosk scripts), and when the page comes back from history.
+{%- endcomment -%}
+{%- liquid
+  assign hide_on_handles = 'checkouts,order-success' | split: ','
+  assign hidden_here = false
+  if request.page_type == 'page' and hide_on_handles contains page.handle
+    assign hidden_here = true
+  endif
+-%}
+{%- unless hidden_here -%}
+  <style>
+    .kiosk-fab {
+      position: fixed;
+      right: 32px;
+      bottom: 32px;
+      z-index: 14;
+      width: 96px;
+      height: 96px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: #6B4423;
+      color: #FFFFFF;
+      box-shadow: 0 10px 28px rgba(59, 42, 27, 0.35);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.15s ease, opacity 0.2s ease, visibility 0.2s ease;
+    }
+    .kiosk-fab:active { transform: scale(0.94); }
+    .kiosk-fab:focus-visible { outline: 4px solid #D8B189; outline-offset: 4px; }
+    .kiosk-fab.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .kiosk-fab__count {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 36px;
+      height: 36px;
+      padding: 0 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid #FFFFFF;
+      border-radius: 18px;
+      background: #A8321F;
+      color: #FFFFFF;
+      font: 700 18px/1 system-ui, sans-serif;
+    }
+    .kiosk-fab__count[hidden] { display: none; }
+    [dir='rtl'] .kiosk-fab { right: auto; left: 32px; }
+    [dir='rtl'] .kiosk-fab__count { right: auto; left: -4px; }
+    @media (max-width: 767px) {
+      .kiosk-fab { right: 16px; bottom: 16px; width: 72px; height: 72px; }
+      [dir='rtl'] .kiosk-fab { left: 16px; }
+    }
+    @media print { .kiosk-fab { display: none !important; } }
+  </style>
+
+  <button type="button" class="kiosk-fab" data-kiosk-fab aria-label="{{ 'general.cart.viewcart' | t | escape }}">
+    {% render 'kiosk-icon', icon: 'bag', size: 44 %}
+    <span class="kiosk-fab__count" data-kiosk-fab-count {% if cart.item_count == 0 %}hidden{% endif %}>
+      {{- cart.item_count -}}
+    </span>
+  </button>
+
+  <script>
+    (() => {
+      if (window.__kioskFab) return;
+      window.__kioskFab = true;
+
+      const DRAWER = '.minicart.open_drawer.bls-image-js, .minicart__wrapper.bls__drawer';
+      const CLOSE = '.close-cart-button, .overlayminicart';
+      const fab = document.querySelector('[data-kiosk-fab]');
+      const badge = fab.querySelector('[data-kiosk-fab-count]');
+
+      const ROOT_CLASSES = ['open-drawer', 'open-minicart'];
+
+      const setOpen = (open) => {
+        document.querySelectorAll(DRAWER).forEach((el) => el.classList.toggle('open', open));
+        ROOT_CLASSES.forEach((name) => document.documentElement.classList.toggle(name, open));
+        fab.classList.toggle('is-hidden', open);
+      };
+
+      fab.addEventListener('click', () => setOpen(true));
+
+      // Capture phase: runs even if the theme stops the click from bubbling.
+      document.addEventListener('click', (event) => {
+        if (event.target.closest(CLOSE)) setOpen(false);
+      }, true);
+
+      const setCount = (count) => {
+        badge.textContent = String(count);
+        badge.hidden = !count;
+      };
+
+      const refreshCount = () =>
+        fetch('/cart.js', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+          .then((response) => response.json())
+          .then((cart) => setCount(cart.item_count))
+          .catch(() => {});
+
+      // Re-read the cart after any cart change made through fetch (theme or kiosk scripts).
+      const CART_CHANGE = /\/cart\/(add|change|update|clear)(\.js)?(\?|$)/;
+      const originalFetch = window.fetch;
+      window.fetch = function (...args) {
+        const request = originalFetch.apply(this, args);
+        const url = typeof args[0] === 'string' ? args[0] : args[0] && args[0].url;
+        if (url && CART_CHANGE.test(url)) request.then(() => refreshCount(), () => {});
+        return request;
+      };
+
+      // Back/forward cache: the count on the restored page may be old.
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) refreshCount();
+      });
+    })();
+  </script>
+{%- endunless -%}

@@ -1,0 +1,43 @@
+{%- comment -%}
+  Kiosk checkout: banner with a "back to the menu" button, a title and a subtitle.
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+
+<header
+  class="kiosk-banner"
+  style="--kiosk-banner-bg: {{ section.settings.background }}; --kiosk-banner-text: {{ section.settings.text_color }};"
+>
+  {%- if section.settings.show_back -%}
+    <a href="{{ section.settings.back_url | default: '/pages/product-categories' }}" class="kiosk-banner__back" aria-label="{{ section.settings.back_label | escape }}">
+      {% render 'kiosk-icon', icon: 'arrow-left', size: 40 %}
+    </a>
+  {%- endif -%}
+  <div class="kiosk-banner__text">
+    {%- if section.settings.title != blank -%}
+      <h1 class="kiosk-banner__title">{{ section.settings.title }}</h1>
+    {%- endif -%}
+    {%- if section.settings.subtitle != blank -%}
+      <p class="kiosk-banner__subtitle">{{ section.settings.subtitle }}</p>
+    {%- endif -%}
+  </div>
+</header>
+
+{% schema %}
+{
+  "name": "Kiosk checkout: banner",
+  "tag": "section",
+  "class": "kiosk-section-banner",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Title", "default": "Your order" },
+    { "type": "text", "id": "subtitle", "label": "Subtitle", "default": "Check your items, then choose how to pay" },
+    { "type": "checkbox", "id": "show_back", "label": "Show the back button", "default": true },
+    { "type": "url", "id": "back_url", "label": "Back button link", "info": "Empty = /pages/product-categories" },
+    { "type": "text", "id": "back_label", "label": "Back button label (screen readers)", "default": "Back to the menu" },
+    { "type": "color", "id": "background", "label": "Background", "default": "#B5743A" },
+    { "type": "color", "id": "text_color", "label": "Text", "default": "#FFFFFF" }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk checkout: banner" }]
+}
+{% endschema %}

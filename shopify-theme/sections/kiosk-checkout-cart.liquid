@@ -1,0 +1,90 @@
+{%- comment -%}
+  Kiosk checkout: the order lines.
+  Quantity changes and removals go through Shopify's Cart API (kiosk-checkout.js),
+  which re-renders this section (and the summary) without reloading the page.
+  Flavours / sizes are Shopify variants: "Change" opens kiosk-variant-dialog, which
+  only offers combinations that exist and are in stock.
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'kiosk-checkout.js' | asset_url }}" defer="defer"></script>
+{%- assign menu_url = section.settings.add_more_url | default: '/pages/product-categories' -%}
+
+<kiosk-cart
+  class="kiosk-section kiosk-cart"
+  data-kiosk-rerender
+  data-section-id="{{ section.id }}"
+  data-item-count="{{ cart.item_count }}"
+  data-total-cents="{{ cart.total_price }}"
+  data-total-text="{{ cart.total_price | money | escape }}"
+  data-currency="{{ cart.currency.iso_code }}"
+  style="--kiosk-pt: {{ section.settings.padding_top }}px; --kiosk-pb: {{ section.settings.padding_bottom }}px;"
+>
+  <div class="kiosk-container">
+    <div class="kiosk-cart__header">
+      <h2 class="kiosk-heading">
+        {{ section.settings.heading }}
+        <span class="kiosk-cart__count">({{ cart.item_count }})</span>
+      </h2>
+      {%- if section.settings.add_more_label != blank -%}
+        <a href="{{ menu_url }}" class="kiosk-link">{{ section.settings.add_more_label }}</a>
+      {%- endif -%}
+    </div>
+
+    <p class="kiosk-alert kiosk-alert--error" data-kiosk-cart-error role="alert" hidden></p>
+
+    {%- if cart.item_count == 0 -%}
+      <div class="kiosk-cart__empty">
+        <p class="kiosk-cart__empty-title">{{ section.settings.empty_text }}</p>
+        <a href="{{ menu_url }}" class="kiosk-button kiosk-button--primary">{{ section.settings.empty_button }}</a>
+      </div>
+    {%- else -%}
+      <ul class="kiosk-cart__lines" role="list">
+        {%- for item in cart.items -%}
+          {%- render 'kiosk-cart-line',
+            item: item,
+            show_notes: section.settings.show_notes,
+            notes_label: section.settings.notes_label,
+            notes_placeholder: section.settings.notes_placeholder,
+            change_label: section.settings.change_label
+          -%}
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
+  </div>
+</kiosk-cart>
+
+{%- comment -%} Outside <kiosk-cart> so re-rendering the lines never removes an open dialog. {%- endcomment -%}
+{%- render 'kiosk-variant-dialog', settings: section.settings -%}
+
+{% schema %}
+{
+  "name": "Kiosk checkout: items",
+  "tag": "section",
+  "class": "kiosk-section-cart",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Items" },
+    { "type": "text", "id": "add_more_label", "label": "\"Add more\" link text", "default": "+ Add more items" },
+    { "type": "url", "id": "add_more_url", "label": "Menu link", "info": "Empty = /pages/product-categories" },
+    { "type": "header", "content": "Change flavour / size" },
+    { "type": "text", "id": "change_label", "label": "Change button", "default": "Change" },
+    { "type": "text", "id": "variant_update", "label": "Update button", "default": "Update item" },
+    { "type": "text", "id": "variant_updating", "label": "Update button while saving", "default": "Updating…" },
+    { "type": "text", "id": "variant_cancel", "label": "Cancel button", "default": "Cancel" },
+    { "type": "text", "id": "variant_sold_out", "label": "Sold out label", "default": "Sold out" },
+    { "type": "text", "id": "variant_error", "label": "Update failed message", "default": "This item couldn’t be changed. Please try again." },
+    { "type": "header", "content": "Notes" },
+    { "type": "checkbox", "id": "show_notes", "label": "Let customers add a note per item", "default": true },
+    { "type": "text", "id": "notes_label", "label": "Note label", "default": "Note for this item (optional)" },
+    { "type": "text", "id": "notes_placeholder", "label": "Note placeholder", "default": "e.g. no sauce, extra napkins" },
+    { "type": "header", "content": "Empty cart" },
+    { "type": "text", "id": "empty_text", "label": "Message", "default": "Your cart is empty" },
+    { "type": "text", "id": "empty_button", "label": "Button", "default": "Back to the menu" },
+    { "type": "header", "content": "Spacing" },
+    { "type": "range", "id": "padding_top", "label": "Top", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 40 },
+    { "type": "range", "id": "padding_bottom", "label": "Bottom", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk checkout: items" }]
+}
+{% endschema %}

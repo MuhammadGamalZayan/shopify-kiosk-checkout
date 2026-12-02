@@ -1,0 +1,175 @@
+{%- comment -%}
+  Kiosk checkout: payment methods + the sticky "Place order" bar + the payment dialogs.
+  Nothing is paid or saved on Shopify from here: the order is sent to Laravel
+  (kiosk-api), which talks to the card machine, creates the Shopify order and
+  sends the SMS. See docs/kiosk-checkout-api.md in kiosk-api.
+
+  Security: the page calls the store's own App Proxy path (e.g. /apps/kiosk). Shopify
+  forwards the request to Laravel and signs it (HMAC with the app secret) together with
+  the signed-in customer's id. No key or secret is ever rendered in this page.
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'kiosk-checkout.js' | asset_url }}" defer="defer"></script>
+
+{%- liquid
+  assign proxy_path = section.settings.proxy_path | strip | default: '/apps/kiosk'
+  assign is_ready = true
+  if customer == null
+    assign is_ready = false
+  endif
+  assign card_label = section.settings.card_button_label | default: section.settings.button_label
+-%}
+
+<kiosk-checkout-payment
+  class="kiosk-section"
+  style="--kiosk-pt: {{ section.settings.padding_top }}px; --kiosk-pb: 0px;"
+  data-ready="{{ is_ready }}"
+  data-proxy-path="{{ proxy_path | escape }}"
+  data-success-url="{{ section.settings.success_url | default: '/pages/order-success' }}"
+  data-button-label="{{ section.settings.button_label | escape }}"
+  data-card-button-label="{{ card_label | escape }}"
+  data-missing-prefix="{{ section.settings.missing_prefix | escape }}"
+  data-missing-items="{{ section.settings.missing_items | escape }}"
+  data-missing-name="{{ section.settings.missing_name | escape }}"
+  data-missing-phone="{{ section.settings.missing_phone | escape }}"
+  data-missing-method="{{ section.settings.missing_method | escape }}"
+  data-msg-connection="{{ section.settings.msg_connection | escape }}"
+  data-msg-timeout="{{ section.settings.msg_timeout | escape }}"
+  data-msg-unexpected="{{ section.settings.msg_unexpected | escape }}"
+  data-msg-not-ready="{{ section.settings.msg_not_ready | escape }}"
+>
+  <div class="kiosk-container">
+    {%- unless is_ready -%}
+      <p class="kiosk-alert kiosk-alert--error" role="alert">
+        {{ section.settings.msg_not_ready }}
+        {%- if request.design_mode -%}
+          <br><small>Sign in with the kiosk's customer account to place orders.</small>
+        {%- endif -%}
+      </p>
+    {%- endunless -%}
+
+    <section class="kiosk-payment" aria-labelledby="KioskPayHeading-{{ section.id }}">
+      <h2 class="kiosk-heading kiosk-heading--center" id="KioskPayHeading-{{ section.id }}">{{ section.settings.heading }}</h2>
+      <div class="kiosk-payment__methods">
+        {%- for block in section.blocks -%}
+          <button
+            type="button"
+            class="kiosk-method"
+            data-kiosk-method="{{ block.settings.method }}"
+            aria-pressed="false"
+            {{ block.shopify_attributes }}
+          >
+            <span class="kiosk-method__media">
+              {%- if block.settings.image -%}
+                {{ block.settings.image | image_url: width: 320 | image_tag: width: 160, height: 160, loading: 'lazy', alt: '' }}
+              {%- elsif block.settings.method == 'card' -%}
+                {% render 'kiosk-icon', icon: 'card-machine', size: 72 %}
+              {%- else -%}
+                {% render 'kiosk-icon', icon: 'cash', size: 72 %}
+              {%- endif -%}
+            </span>
+            <span class="kiosk-method__title">{{ block.settings.title }}</span>
+            {%- if block.settings.subtitle != blank -%}
+              <span class="kiosk-method__subtitle">{{ block.settings.subtitle }}</span>
+            {%- endif -%}
+          </button>
+        {%- endfor -%}
+      </div>
+    </section>
+  </div>
+
+  <div class="kiosk-placebar">
+    <div class="kiosk-placebar__inner">
+      <div class="kiosk-placebar__total">
+        <span class="kiosk-muted">{{ section.settings.total_label }} · <span data-kiosk-item-count>{{ cart.item_count }}</span></span>
+        <span class="kiosk-placebar__amount" data-kiosk-total>{{ cart.total_price | money }}</span>
+      </div>
+      <div class="kiosk-placebar__action">
+        <button type="button" class="kiosk-button kiosk-button--primary kiosk-button--xl" data-kiosk-place disabled>
+          {{ section.settings.button_label }}
+        </button>
+        <span class="kiosk-placebar__missing" data-kiosk-missing aria-live="polite"></span>
+      </div>
+    </div>
+  </div>
+
+  {%- render 'kiosk-payment-dialogs', settings: section.settings -%}
+</kiosk-checkout-payment>
+
+{% schema %}
+{
+  "name": "Kiosk checkout: payment",
+  "tag": "section",
+  "class": "kiosk-section-payment",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "How would you like to pay?" },
+    { "type": "header", "content": "Connection" },
+    { "type": "text", "id": "proxy_path", "label": "App proxy path", "default": "/apps/kiosk", "info": "Settings → Apps → kiosk app → App proxy URL (prefix + subpath). Shopify forwards and signs these requests to Laravel." },
+    { "type": "url", "id": "success_url", "label": "Success page", "info": "Empty = /pages/order-success" },
+    { "type": "header", "content": "Place order bar" },
+    { "type": "text", "id": "total_label", "label": "Total label", "default": "Total" },
+    { "type": "text", "id": "button_label", "label": "Button", "default": "PLACE ORDER" },
+    { "type": "text", "id": "card_button_label", "label": "Button when card is chosen", "default": "PAY [total] BY CARD", "info": "[total] is replaced by the order total." },
+    { "type": "text", "id": "missing_prefix", "label": "Missing details prefix", "default": "Still needed:" },
+    { "type": "text", "id": "missing_items", "label": "Missing: items", "default": "add an item" },
+    { "type": "text", "id": "missing_name", "label": "Missing: name", "default": "your name" },
+    { "type": "text", "id": "missing_phone", "label": "Missing: phone", "default": "a valid mobile number" },
+    { "type": "text", "id": "missing_method", "label": "Missing: payment method", "default": "a payment method" },
+    { "type": "header", "content": "Processing" },
+    { "type": "text", "id": "processing_title", "label": "Placing the order", "default": "Placing your order…" },
+    { "type": "header", "content": "Card machine" },
+    { "type": "text", "id": "terminal_title", "label": "Title", "default": "Pay on the card machine" },
+    { "type": "textarea", "id": "terminal_text", "label": "Text", "default": "Tap, insert or swipe your card on the machine next to this screen, then follow the steps on the machine." },
+    { "type": "text", "id": "terminal_amount_label", "label": "Amount label", "default": "Amount" },
+    { "type": "text", "id": "terminal_waiting", "label": "Waiting text", "default": "Waiting for your payment…" },
+    { "type": "text", "id": "terminal_left", "label": "Time left suffix", "default": "left" },
+    { "type": "text", "id": "terminal_hint", "label": "Hint", "default": "Please don’t close this screen." },
+    { "type": "header", "content": "Errors" },
+    { "type": "text", "id": "error_title", "label": "Title", "default": "Payment didn’t go through" },
+    { "type": "text", "id": "error_order_title", "label": "Title (order problem)", "default": "We couldn’t place your order" },
+    { "type": "text", "id": "error_reassure", "label": "Card failure note", "default": "No money was taken. Your order is still here — try another card or pay at the cashier." },
+    { "type": "text", "id": "error_try_again", "label": "Try again button", "default": "Try again" },
+    { "type": "text", "id": "error_pay_cash", "label": "Pay at cashier button", "default": "Pay at the cashier" },
+    { "type": "text", "id": "error_back", "label": "Back button", "default": "Back to my order" },
+    { "type": "text", "id": "msg_connection", "label": "Connection problem", "default": "Connection problem — nothing was charged. Please try again." },
+    { "type": "text", "id": "msg_timeout", "label": "Machine timeout", "default": "The card machine didn’t respond in time. Nothing was charged." },
+    { "type": "text", "id": "msg_unexpected", "label": "Unexpected error", "default": "Something went wrong. Please try again or ask a member of staff." },
+    { "type": "text", "id": "msg_not_ready", "label": "Kiosk not set up", "default": "This kiosk isn’t ready to take orders. Please ask a member of staff." },
+    { "type": "header", "content": "Spacing" },
+    { "type": "range", "id": "padding_top", "label": "Top", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 24 }
+  ],
+  "blocks": [
+    {
+      "type": "method",
+      "name": "Payment method",
+      "settings": [
+        {
+          "type": "select",
+          "id": "method",
+          "label": "Method",
+          "options": [
+            { "value": "cash", "label": "Pay at the cashier" },
+            { "value": "card", "label": "Card machine" }
+          ],
+          "default": "cash"
+        },
+        { "type": "image_picker", "id": "image", "label": "Image" },
+        { "type": "text", "id": "title", "label": "Title", "default": "Pay at the cashier" },
+        { "type": "text", "id": "subtitle", "label": "Subtitle" }
+      ]
+    }
+  ],
+  "max_blocks": 2,
+  "enabled_on": { "templates": ["page"] },
+  "presets": [
+    {
+      "name": "Kiosk checkout: payment",
+      "blocks": [
+        { "type": "method", "settings": { "method": "cash", "title": "Pay at the cashier", "subtitle": "Cash — show your order number" } },
+        { "type": "method", "settings": { "method": "card", "title": "Pay by card", "subtitle": "On the card machine next to the screen" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

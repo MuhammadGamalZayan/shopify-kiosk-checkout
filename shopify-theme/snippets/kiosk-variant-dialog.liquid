@@ -1,0 +1,37 @@
+{%- comment -%}
+  "Change flavour / size" dialog for a cart line. One per page; filled by
+  kiosk-checkout.js from the line's variant JSON (see kiosk-cart-line).
+  Param: settings (the items section's settings).
+{%- endcomment -%}
+<dialog
+  class="kiosk-dialog kiosk-variant-dialog"
+  data-kiosk-variant-dialog
+  aria-labelledby="KioskVariantTitle"
+  data-money-format="{{ shop.money_format | strip_html | escape }}"
+  data-label-update="{{ settings.variant_update | escape }}"
+  data-label-updating="{{ settings.variant_updating | escape }}"
+  data-label-sold-out="{{ settings.variant_sold_out | escape }}"
+  data-msg-error="{{ settings.variant_error | escape }}"
+>
+  <div class="kiosk-dialog__body kiosk-variant">
+    <div class="kiosk-variant__head">
+      <div class="kiosk-variant__media" data-kiosk-variant-media></div>
+      <div class="kiosk-variant__heading">
+        <h2 class="kiosk-variant__title" id="KioskVariantTitle" data-kiosk-variant-title></h2>
+        <span class="kiosk-variant__price" data-kiosk-variant-price></span>
+      </div>
+      <button type="button" class="kiosk-icon-button" data-kiosk-variant-close aria-label="{{ settings.variant_cancel | escape }}">
+        {% render 'kiosk-icon', icon: 'close', size: 24 %}
+      </button>
+    </div>
+
+    <div class="kiosk-variant__options" data-kiosk-variant-options></div>
+
+    <p class="kiosk-alert kiosk-alert--error" data-kiosk-variant-error role="alert" hidden></p>
+
+    <div class="kiosk-variant__actions">
+      <button type="button" class="kiosk-button kiosk-button--outline" data-kiosk-variant-close>{{ settings.variant_cancel }}</button>
+      <button type="button" class="kiosk-button kiosk-button--primary" data-kiosk-variant-save></button>
+    </div>
+  </div>
+</dialog>

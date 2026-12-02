@@ -1,0 +1,56 @@
+{%- comment -%}
+  Dialogs used while an order is being placed: processing, card machine, error.
+  Driven by <kiosk-checkout-payment> in kiosk-checkout.js.
+  Param: settings (the payment section's settings).
+{%- endcomment -%}
+
+<dialog class="kiosk-dialog" data-kiosk-dialog="processing" aria-labelledby="KioskProcessingTitle">
+  <div class="kiosk-dialog__body">
+    <span class="kiosk-spinner" aria-hidden="true"></span>
+    <h2 class="kiosk-dialog__title" id="KioskProcessingTitle">{{ settings.processing_title }}</h2>
+  </div>
+</dialog>
+
+<dialog class="kiosk-dialog" data-kiosk-dialog="terminal" aria-labelledby="KioskTerminalTitle">
+  <div class="kiosk-dialog__body">
+    <span class="kiosk-dialog__icon kiosk-dialog__icon--brand">
+      {% render 'kiosk-icon', icon: 'card-machine', size: 96 %}
+    </span>
+    <h2 class="kiosk-dialog__title" id="KioskTerminalTitle">{{ settings.terminal_title }}</h2>
+    <p class="kiosk-dialog__text">{{ settings.terminal_text }}</p>
+    <div class="kiosk-dialog__amount">
+      <span>{{ settings.terminal_amount_label }}</span>
+      <strong data-kiosk-terminal-amount></strong>
+    </div>
+    <div class="kiosk-progress" aria-hidden="true">
+      <div class="kiosk-progress__bar" data-kiosk-terminal-progress></div>
+    </div>
+    <p class="kiosk-dialog__text kiosk-dialog__text--small" aria-live="polite">
+      {{ settings.terminal_waiting }}
+      <strong data-kiosk-terminal-countdown></strong> {{ settings.terminal_left }}
+    </p>
+    <p class="kiosk-muted">{{ settings.terminal_hint }}</p>
+  </div>
+</dialog>
+
+<dialog class="kiosk-dialog kiosk-dialog--error" data-kiosk-dialog="error" role="alertdialog" aria-labelledby="KioskErrorTitle" aria-describedby="KioskErrorMessage">
+  <div class="kiosk-dialog__body">
+    <span class="kiosk-dialog__icon kiosk-dialog__icon--error">
+      {% render 'kiosk-icon', icon: 'alert', size: 64 %}
+    </span>
+    <h2
+      class="kiosk-dialog__title"
+      id="KioskErrorTitle"
+      data-kiosk-error-title
+      data-title-payment="{{ settings.error_title | escape }}"
+      data-title-order="{{ settings.error_order_title | escape }}"
+    ></h2>
+    <p class="kiosk-dialog__message" id="KioskErrorMessage" data-kiosk-error-message></p>
+    <p class="kiosk-muted" data-kiosk-error-reassure hidden>{{ settings.error_reassure }}</p>
+    <div class="kiosk-dialog__actions">
+      <button type="button" class="kiosk-button kiosk-button--outline" data-kiosk-error-action="retry" hidden>{{ settings.error_try_again }}</button>
+      <button type="button" class="kiosk-button kiosk-button--primary" data-kiosk-error-action="cash" hidden>{{ settings.error_pay_cash }}</button>
+    </div>
+    <button type="button" class="kiosk-button kiosk-button--text" data-kiosk-error-action="close">{{ settings.error_back }}</button>
+  </div>
+</dialog>
