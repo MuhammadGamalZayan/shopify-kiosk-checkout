@@ -2,6 +2,10 @@
   "sections": {
     "cashier": {
       "type": "kiosk-cashier",
+      "blocks": {
+        "receipt": { "type": "receipt", "settings": {} }
+      },
+      "block_order": ["receipt"],
       "settings": {}
     }
   },

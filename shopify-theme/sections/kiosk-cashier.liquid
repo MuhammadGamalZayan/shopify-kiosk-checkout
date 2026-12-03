@@ -27,7 +27,6 @@
   data-label-waiting-one="{{ section.settings.label_waiting_one | escape }}"
   data-label-waiting-many="{{ section.settings.label_waiting_many | escape }}"
   data-label-total="{{ section.settings.label_total | escape }}"
-  data-label-subtotal="{{ section.settings.receipt_subtotal | escape }}"
   data-label-total-collected="{{ section.settings.label_total_collected | escape }}"
   data-label-total-card="{{ section.settings.label_total_card | escape }}"
   data-label-paid="{{ section.settings.label_paid | escape }}"
@@ -49,7 +48,6 @@
   data-msg-returned="{{ section.settings.msg_returned | escape }}"
   data-msg-refunded="{{ section.settings.msg_refunded | escape }}"
   data-msg-new="{{ section.settings.msg_new | escape }}"
-  data-print-on-paid="{{ section.settings.print_on_paid }}"
 >
   {%- render 'kiosk-staff-bar', icon: 'cash', title: section.settings.title, logout_label: section.settings.logout_label, history_url: section.settings.history_url, history_label: section.settings.history_label -%}
 
@@ -67,17 +65,25 @@
     <ul class="kiosk-cashier__list" role="list" data-cashier-list></ul>
   </main>
 
-  {%- comment -%} Receipt printed after "Paid order": off screen, the only thing printed. {%- endcomment -%}
+  {%- comment -%} Receipt printed after "Paid order" (block "Receipt"): off screen, the only thing printed. {%- endcomment -%}
+  {%- for block in section.blocks -%}
+  {%- if block.type == 'receipt' -%}
   <div class="kiosk-cashier__receipt" aria-hidden="true">
-    <div class="kiosk-receipt" data-cashier-receipt>
+    <div
+      class="kiosk-receipt"
+      data-cashier-receipt
+      data-print-on-paid="{{ block.settings.print_on_paid }}"
+      data-label-subtotal="{{ block.settings.receipt_subtotal | escape }}"
+      {{ block.shopify_attributes }}
+    >
       <div class="kiosk-receipt__center">
-        <strong class="kiosk-receipt__brand">{{ section.settings.receipt_brand }}</strong>
+        <strong class="kiosk-receipt__brand">{{ block.settings.receipt_brand }}</strong>
         <span data-receipt-branch></span>
         <span data-receipt-date></span>
       </div>
       <hr class="kiosk-receipt__rule">
       <div class="kiosk-receipt__center">
-        <span>{{ section.settings.receipt_order_label }}</span>
+        <span>{{ block.settings.receipt_order_label }}</span>
         <strong class="kiosk-receipt__number" data-receipt-number></strong>
         <span data-receipt-customer></span>
       </div>
@@ -86,23 +92,25 @@
       <hr class="kiosk-receipt__rule">
       <div data-receipt-discounts></div>
       <div class="kiosk-receipt__row" data-receipt-tax-row hidden>
-        <span>{{ section.settings.receipt_tax }}</span><span data-receipt-tax></span>
+        <span>{{ block.settings.receipt_tax }}</span><span data-receipt-tax></span>
       </div>
       <div class="kiosk-receipt__row kiosk-receipt__total">
-        <span>{{ section.settings.receipt_total }}</span><span data-receipt-total></span>
+        <span>{{ block.settings.receipt_total }}</span><span data-receipt-total></span>
       </div>
       <div class="kiosk-receipt__row">
-        <span>{{ section.settings.receipt_payment_label }}</span><span>{{ section.settings.receipt_payment }}</span>
+        <span>{{ block.settings.receipt_payment_label }}</span><span>{{ block.settings.receipt_payment }}</span>
       </div>
-      <p class="kiosk-receipt__status">{{ section.settings.receipt_status }}</p>
-      {%- if section.settings.receipt_instruction != blank -%}
-        <p class="kiosk-receipt__center">{{ section.settings.receipt_instruction }}</p>
+      <p class="kiosk-receipt__status">{{ block.settings.receipt_status }}</p>
+      {%- if block.settings.receipt_instruction != blank -%}
+        <p class="kiosk-receipt__center">{{ block.settings.receipt_instruction }}</p>
       {%- endif -%}
-      {%- if section.settings.receipt_footer != blank -%}
-        <p class="kiosk-receipt__center">{{ section.settings.receipt_footer }}</p>
+      {%- if block.settings.receipt_footer != blank -%}
+        <p class="kiosk-receipt__center">{{ block.settings.receipt_footer }}</p>
       {%- endif -%}
     </div>
   </div>
+  {%- endif -%}
+  {%- endfor -%}
 
   {%- render 'kiosk-staff-start', settings: section.settings -%}
 </kiosk-cashier>
@@ -152,22 +160,30 @@
     { "type": "text", "id": "msg_returned", "label": "After Return to kitchen", "default": "Order [number] back in the kitchen" },
     { "type": "text", "id": "msg_refunded", "label": "After Refund", "default": "Order [number] refunded — stock returned" },
     { "type": "text", "id": "msg_new", "label": "New order", "default": "New order [number]" },
-    { "type": "header", "content": "Receipt (80 mm)" },
-    { "type": "checkbox", "id": "print_on_paid", "label": "Print a receipt after Paid order", "default": true, "info": "Prints without a dialog only when the browser runs with --kiosk-printing." },
-    { "type": "text", "id": "receipt_brand", "label": "Brand line", "default": "YOUR BRAND" },
-    { "type": "text", "id": "receipt_order_label", "label": "Order label", "default": "ORDER" },
-    { "type": "text", "id": "receipt_tax", "label": "Tax label", "default": "Includes VAT" },
-    { "type": "text", "id": "receipt_total", "label": "Total label", "default": "Total" },
-    { "type": "text", "id": "receipt_subtotal", "label": "Subtotal label (orders with a discount)", "default": "Subtotal" },
-    { "type": "text", "id": "receipt_payment_label", "label": "Payment label", "default": "Payment" },
-    { "type": "text", "id": "receipt_payment", "label": "Payment method", "default": "Cash" },
-    { "type": "text", "id": "receipt_status", "label": "Status (boxed)", "default": "PAID AT CASHIER" },
-    { "type": "text", "id": "receipt_instruction", "label": "Instruction", "default": "Your order is being prepared. We’ll call your name." },
-    { "type": "text", "id": "receipt_footer", "label": "Footer", "default": "Thank you!" },
     { "type": "header", "content": "Connection" },
     { "type": "text", "id": "proxy_path", "label": "App proxy path", "default": "/apps/kiosk" }
   ],
+  "blocks": [
+    {
+      "type": "receipt",
+      "name": "Receipt (80 mm)",
+      "limit": 1,
+      "settings": [
+        { "type": "checkbox", "id": "print_on_paid", "label": "Print a receipt after Paid order", "default": true, "info": "Prints without a dialog only when the browser runs with --kiosk-printing." },
+        { "type": "text", "id": "receipt_brand", "label": "Brand line", "default": "YOUR BRAND" },
+        { "type": "text", "id": "receipt_order_label", "label": "Order label", "default": "ORDER" },
+        { "type": "text", "id": "receipt_tax", "label": "Tax label", "default": "Includes VAT" },
+        { "type": "text", "id": "receipt_total", "label": "Total label", "default": "Total" },
+        { "type": "text", "id": "receipt_subtotal", "label": "Subtotal label (orders with a discount)", "default": "Subtotal" },
+        { "type": "text", "id": "receipt_payment_label", "label": "Payment label", "default": "Payment" },
+        { "type": "text", "id": "receipt_payment", "label": "Payment method", "default": "Cash" },
+        { "type": "text", "id": "receipt_status", "label": "Status (boxed)", "default": "PAID AT CASHIER" },
+        { "type": "text", "id": "receipt_instruction", "label": "Instruction", "default": "Your order is being prepared. We’ll call your name." },
+        { "type": "text", "id": "receipt_footer", "label": "Footer", "default": "Thank you!" }
+      ]
+    }
+  ],
   "enabled_on": { "templates": ["page"] },
-  "presets": [{ "name": "Kiosk: cashier" }]
+  "presets": [{ "name": "Kiosk: cashier", "blocks": [{ "type": "receipt" }] }]
 }
 {% endschema %}

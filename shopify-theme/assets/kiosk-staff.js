@@ -522,7 +522,7 @@
     /** Fills the off-screen 80 mm receipt with a paid order and prints it ("PAID AT CASHIER"). */
     printReceipt(order) {
       const receipt = this.querySelector('[data-cashier-receipt]');
-      if (!order || !receipt || this.dataset.printOnPaid === 'false') return;
+      if (!order || !receipt || receipt.dataset.printOnPaid === 'false') return;
       // One receipt at a time, so two quick "Paid" taps print two receipts, not the last one twice.
       // The short wait lets the toast and the card removal paint first (print() blocks the page).
       this.printing = (this.printing || Promise.resolve()).then(
@@ -551,7 +551,7 @@
       set('[data-receipt-customer]', [order.customer.name, maskedPhone].filter(Boolean).join(' · '));
       set('[data-receipt-total]', order.total.formatted);
       const discounts = receipt.querySelector('[data-receipt-discounts]');
-      if (discounts) discounts.replaceChildren(...discountRows(order, 'kiosk-receipt__row', this.dataset.labelSubtotal || 'Subtotal'));
+      if (discounts) discounts.replaceChildren(...discountRows(order, 'kiosk-receipt__row', receipt.dataset.labelSubtotal || 'Subtotal'));
       set('[data-receipt-tax]', order.tax ? order.tax.formatted : '');
       receipt.querySelector('[data-receipt-tax-row]').hidden = !order.tax;
 
