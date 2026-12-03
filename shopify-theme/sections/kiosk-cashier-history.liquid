@@ -1,0 +1,130 @@
+{%- comment -%}
+  Cashier history (/pages/cashier-history, template kiosk-cashier-history): the branch's
+  closed orders, read only — completed, cancelled and refunded. Typing an order number
+  finds it whatever the filters say; otherwise filter by date (last hour, today,
+  yesterday, last 30 days), payment (cash / visa) and status (completed / cancelled).
+  Sign in with the cashier's Shopify customer account (role "cashier" in Laravel).
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+{{ 'kiosk-staff.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'kiosk-staff.js' | asset_url }}" defer="defer"></script>
+{%- if section.settings.full_screen -%}
+  {%- render 'kiosk-staff-full-screen' -%}
+{%- endif -%}
+
+<kiosk-cashier-history
+  class="kiosk-staff kiosk-staff--history"
+  data-proxy-path="{{ section.settings.proxy_path | default: '/apps/kiosk' | escape }}"
+  data-badge-cashier="{{ section.settings.badge_cashier | escape }}"
+  data-badge-visa="{{ section.settings.badge_visa | escape }}"
+  data-badge-cancelled="{{ section.settings.badge_cancelled | escape }}"
+  data-badge-refunded="{{ section.settings.badge_refunded | escape }}"
+  data-summary="{{ section.settings.summary | escape }}"
+  data-summary-one="{{ section.settings.summary_one | escape }}"
+  data-summary-search="{{ section.settings.summary_search | escape }}"
+  data-empty-filters="{{ section.settings.empty_filters | escape }}"
+  data-empty-number="{{ section.settings.empty_number | escape }}"
+>
+  {%- render 'kiosk-staff-bar',
+    icon: 'history',
+    title: section.settings.title,
+    logout_label: section.settings.logout_label,
+    back_label: section.settings.back_label,
+    back_url: section.settings.back_url,
+    hide_sound: true
+  -%}
+
+  <main class="kiosk-staff__main kiosk-history">
+    <div class="kiosk-history__tools">
+      <label class="kiosk-history__search">
+        <span class="kiosk-visually-hidden">{{ section.settings.search_label }}</span>
+        {%- render 'kiosk-icon', icon: 'search', size: 22 -%}
+        <input type="search" inputmode="numeric" autocomplete="off" data-history-search placeholder="{{ section.settings.search_placeholder | escape }}">
+      </label>
+      <div class="kiosk-history__ranges" role="group" aria-label="{{ section.settings.date_label | escape }}">
+        <button type="button" data-history-range="last_hour" aria-pressed="false">{{ section.settings.range_hour }}</button>
+        <button type="button" data-history-range="today" aria-pressed="true">{{ section.settings.range_today }}</button>
+        <button type="button" data-history-range="yesterday" aria-pressed="false">{{ section.settings.range_yesterday }}</button>
+        <button type="button" data-history-range="last_30_days" aria-pressed="false">{{ section.settings.range_month }}</button>
+      </div>
+    </div>
+
+    <div class="kiosk-history__filters" data-history-filters>
+      <fieldset class="kiosk-history__group">
+        <legend>{{ section.settings.payment_label }}</legend>
+        <label class="kiosk-history__check"><input type="checkbox" value="cash" data-history-payment checked><span>{{ section.settings.payment_cash }}</span></label>
+        <label class="kiosk-history__check"><input type="checkbox" value="card" data-history-payment checked><span>{{ section.settings.payment_card }}</span></label>
+      </fieldset>
+      <fieldset class="kiosk-history__group">
+        <legend>{{ section.settings.status_label }}</legend>
+        <label class="kiosk-history__check"><input type="checkbox" value="completed" data-history-status checked><span>{{ section.settings.status_completed }}</span></label>
+        <label class="kiosk-history__check"><input type="checkbox" value="cancelled" data-history-status checked><span>{{ section.settings.status_cancelled }}</span></label>
+      </fieldset>
+      <span class="kiosk-history__summary" data-history-summary aria-live="polite"></span>
+    </div>
+
+    <p class="kiosk-alert kiosk-alert--error" data-staff-error role="alert" hidden></p>
+
+    <div class="kiosk-history__table" role="table" aria-label="{{ section.settings.title | escape }}">
+      <div class="kiosk-history__row kiosk-history__row--head" role="row">
+        <span role="columnheader">{{ section.settings.col_order }}</span>
+        <span role="columnheader">{{ section.settings.col_when }}</span>
+        <span role="columnheader">{{ section.settings.col_items }}</span>
+        <span role="columnheader" class="kiosk-history__customer">{{ section.settings.col_customer }}</span>
+        <span role="columnheader" class="kiosk-history__total">{{ section.settings.col_total }}</span>
+      </div>
+      <div data-history-rows role="rowgroup">
+        <div class="kiosk-staff__loading"><span class="kiosk-spinner"></span></div>
+      </div>
+    </div>
+  </main>
+</kiosk-cashier-history>
+
+{% schema %}
+{
+  "name": "Kiosk: cashier history",
+  "tag": "section",
+  "class": "kiosk-section-staff",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Top bar title", "default": "History" },
+    { "type": "text", "id": "back_label", "label": "Back button", "default": "Back to orders" },
+    { "type": "url", "id": "back_url", "label": "Cashier page", "info": "Empty = /pages/cashier" },
+    { "type": "text", "id": "logout_label", "label": "Sign out button", "default": "Log out" },
+    { "type": "checkbox", "id": "full_screen", "label": "Hide the theme's header and footer", "default": true },
+    { "type": "header", "content": "Search and filters" },
+    { "type": "text", "id": "search_label", "label": "Search label (screen readers)", "default": "Order number" },
+    { "type": "text", "id": "search_placeholder", "label": "Search placeholder", "default": "Order number, e.g. 1036" },
+    { "type": "text", "id": "date_label", "label": "Date label (screen readers)", "default": "Date" },
+    { "type": "text", "id": "range_hour", "label": "Last hour", "default": "Last 1h" },
+    { "type": "text", "id": "range_today", "label": "Today", "default": "Today" },
+    { "type": "text", "id": "range_yesterday", "label": "Yesterday", "default": "Yesterday" },
+    { "type": "text", "id": "range_month", "label": "Last 30 days", "default": "Last 30 days" },
+    { "type": "text", "id": "payment_label", "label": "Payment heading", "default": "PAYMENT" },
+    { "type": "text", "id": "payment_cash", "label": "Cash", "default": "Cash" },
+    { "type": "text", "id": "payment_card", "label": "Card", "default": "Visa" },
+    { "type": "text", "id": "status_label", "label": "Status heading", "default": "STATUS" },
+    { "type": "text", "id": "status_completed", "label": "Completed", "default": "Completed" },
+    { "type": "text", "id": "status_cancelled", "label": "Cancelled", "default": "Cancelled" },
+    { "type": "text", "id": "summary", "label": "Summary", "default": "[count] orders · [range]", "info": "[count] and [range] are filled in." },
+    { "type": "text", "id": "summary_one", "label": "Summary for one order", "default": "1 order · [range]" },
+    { "type": "text", "id": "summary_search", "label": "Summary while searching", "default": "Order [number] · all dates, payments and statuses · [count] found" },
+    { "type": "text", "id": "empty_filters", "label": "Nothing for the filters", "default": "No closed orders for these filters." },
+    { "type": "text", "id": "empty_number", "label": "Number not found", "default": "No closed order [number] in this branch." },
+    { "type": "header", "content": "Table" },
+    { "type": "text", "id": "col_order", "label": "Order column", "default": "ORDER" },
+    { "type": "text", "id": "col_when", "label": "Time column", "default": "CLOSED" },
+    { "type": "text", "id": "col_items", "label": "Items column", "default": "ITEMS" },
+    { "type": "text", "id": "col_customer", "label": "Customer column", "default": "CUSTOMER" },
+    { "type": "text", "id": "col_total", "label": "Total column", "default": "TOTAL" },
+    { "type": "text", "id": "badge_cashier", "label": "Badge: cash completed", "default": "Paid at cashier" },
+    { "type": "text", "id": "badge_visa", "label": "Badge: card completed", "default": "Paid Visa" },
+    { "type": "text", "id": "badge_cancelled", "label": "Badge: cancelled", "default": "Cancelled" },
+    { "type": "text", "id": "badge_refunded", "label": "Badge: refunded", "default": "Refunded (cash)" },
+    { "type": "header", "content": "Connection" },
+    { "type": "text", "id": "proxy_path", "label": "App proxy path", "default": "/apps/kiosk" }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk: cashier history" }]
+}
+{% endschema %}

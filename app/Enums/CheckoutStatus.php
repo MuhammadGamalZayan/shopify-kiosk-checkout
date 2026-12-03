@@ -21,4 +21,7 @@ enum CheckoutStatus: string
 
     /** Nobody paid on the card machine in time. */
     case Expired = 'expired';
+
+    /** A cash order the cashier cancelled (cancelled in Shopify too, items restocked). */
+    case Cancelled = 'cancelled';
 }

@@ -8,6 +8,10 @@
       "type": "kiosk-checkout-cart",
       "settings": {}
     },
+    "coupon": {
+      "type": "kiosk-checkout-coupon",
+      "settings": {}
+    },
     "summary": {
       "type": "kiosk-checkout-summary",
       "settings": {}
@@ -40,5 +44,5 @@
       "settings": {}
     }
   },
-  "order": ["banner", "cart", "summary", "customer", "payment"]
+  "order": ["banner", "cart", "coupon", "summary", "customer", "payment"]
 }

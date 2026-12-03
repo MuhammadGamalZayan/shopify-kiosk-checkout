@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "board": {
+      "type": "kiosk-order-management",
+      "settings": {}
+    }
+  },
+  "order": ["board"]
+}

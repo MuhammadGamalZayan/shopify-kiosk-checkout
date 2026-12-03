@@ -1,0 +1,13 @@
+{%- comment -%}
+  Staff screens use the whole window: hides the theme's header and footer groups,
+  announcement bar and the kiosk floating cart on this page only (no theme file changes).
+{%- endcomment -%}
+{%- unless request.design_mode -%}
+  <style>
+    .shopify-section-group-header-group,
+    .shopify-section-group-footer-group,
+    .shopify-section-group-overlay-group,
+    .kiosk-fab { display: none !important; }
+    body { padding-top: 0 !important; }
+  </style>
+{%- endunless -%}

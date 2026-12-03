@@ -56,16 +56,32 @@ sequenceDiagram
   ones struck out) with their own quantities, added in one `/cart/add.js` call; the theme's
   mini-cart is refreshed in place without touching theme files.
 
+- **Coupons and discounts decided by Shopify** — the cart is priced through a server-side
+  Storefront API cart, so discount codes, automatic discounts and discount apps (free gifts,
+  tiers) work exactly as online. Codes can be typed or scanned (USB barcode / QR); an
+  unusable code comes back with Shopify's reason, never as an error. Usage limits are kept
+  across kiosks (Shopify counts Admin-API orders late), wrong codes are rate-limited, and
+  the order carries the discount, the note lists each one.
+
+- **Cashier and kitchen screens** — accounts carry a role (kiosk, cashier, kitchen) and a
+  branch. The cashier takes the cash (the order joins a four-column kitchen board) or cancels
+  it; the kitchen's last column marks cash orders paid and fulfils every order on Shopify
+  (`orderMarkAsPaid`, `fulfillmentCreate`) and is final. Before that the kitchen can send an
+  order back to the cashier, who returns it to the kitchen, cancels it, or refunds a card order
+  (`orderCancel` with restock and refund). Each action runs once, under a lock per order. A
+  read-only history lists closed orders by date, payment and status, or by order number.
+
 ## Tests
 
 ```bash
 php artisan test
 ```
 
-73 Pest tests cover the signature rules (forged, replayed, wrong shop, wrong secret,
-unknown or disabled kiosk, rate limits), pricing and stock conflicts, idempotency,
-cash and card flows, declined / expired / late payments, Shopify outages and SMS retries —
-with every external service faked.
+107 Pest tests cover the signature rules (forged, replayed, wrong shop, wrong secret,
+unknown or disabled kiosk, rate limits), roles and branches, pricing and stock conflicts,
+coupons and discounts (refused codes, usage limits, rate limits, Shopify down),
+idempotency, cash and card flows, declined / expired / late payments, the cashier and
+kitchen actions, Shopify outages and SMS retries — with every external service faked.
 
 ## Project map
 
@@ -75,6 +91,7 @@ with every external service faked.
 | `app/Services/Shopify/` | App Proxy signature, Admin GraphQL client (token, retries) |
 | `app/Services/Checkout/` | Pricing, idempotent checkout, card payment, Shopify order creation |
 | `app/Services/Paymob/` | Card machine (POS terminal) client |
+| `app/Services/Staff/` | Cashier desk (paid / cancel) and kitchen board |
 | `app/Console/Commands/` | `kiosk:add`, `kiosk:list`, `kiosk:retry` |
 | `docs/kiosk-checkout-api.md` | API contract and security rules |
 | `shopify-theme/` | Theme sections, snippets and assets |
@@ -83,12 +100,13 @@ with every external service faked.
 
 ```bash
 composer install
-cp .env.example .env    # fill DB_*, SHOPIFY_*, PAYMOB_API_KEY (and SMS_* if used)
+cp .env.example .env    # fill DB_*, SHOPIFY_* (incl. SHOPIFY_STOREFRONT_PRIVATE_TOKEN), PAYMOB_API_KEY (and SMS_* if used)
 php artisan key:generate
 php artisan migrate
 php artisan kiosk:add <shopify-customer-id> --name="Kiosk 1" --branch="Downtown" --terminal=<paymob-terminal-id>
 ```
 
 Shopify app (Dev Dashboard): scopes `write_orders, read_products, read_inventory,
-read_customers, write_app_proxy`; App proxy `apps` / `kiosk` → `https://<this host>/api/kiosk/v1`.
+read_customers, write_app_proxy, read_merchant_managed_fulfillment_orders,
+write_merchant_managed_fulfillment_orders`; App proxy `apps` / `kiosk` → `https://<this host>/api/kiosk/v1`.
 Cron: `* * * * * php artisan schedule:run`.

@@ -18,6 +18,7 @@
   data-total-cents="{{ cart.total_price }}"
   data-total-text="{{ cart.total_price | money | escape }}"
   data-currency="{{ cart.currency.iso_code }}"
+  data-free-label="{{ section.settings.free_label | escape }}"
   style="--kiosk-pt: {{ section.settings.padding_top }}px; --kiosk-pb: {{ section.settings.padding_bottom }}px;"
 >
   <div class="kiosk-container">
@@ -73,6 +74,7 @@
     { "type": "text", "id": "variant_cancel", "label": "Cancel button", "default": "Cancel" },
     { "type": "text", "id": "variant_sold_out", "label": "Sold out label", "default": "Sold out" },
     { "type": "text", "id": "variant_error", "label": "Update failed message", "default": "This item couldn’t be changed. Please try again." },
+    { "type": "text", "id": "free_label", "label": "Price of a free item (gift, Buy X get Y)", "default": "FREE" },
     { "type": "header", "content": "Notes" },
     { "type": "checkbox", "id": "show_notes", "label": "Let customers add a note per item", "default": true },
     { "type": "text", "id": "notes_label", "label": "Note label", "default": "Note for this item (optional)" },

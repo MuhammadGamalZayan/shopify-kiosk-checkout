@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "cashier": {
+      "type": "kiosk-cashier",
+      "settings": {}
+    }
+  },
+  "order": ["cashier"]
+}

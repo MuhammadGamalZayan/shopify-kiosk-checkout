@@ -20,6 +20,7 @@ class KioskSessionController extends Controller
         return response()->json([
             'data' => [
                 'kiosk' => $kiosk->name,
+                'role' => $kiosk->role->value,
                 'branch' => $kiosk->branch,
                 'card_payments' => $kiosk->paymob_terminal_id !== null,
             ],

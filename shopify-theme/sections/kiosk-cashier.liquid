@@ -1,0 +1,173 @@
+{%- comment -%}
+  Cashier screen, oldest first:
+  - the branch's new cash orders: "Paid order" (money taken → kitchen; Shopify is marked
+    paid when the kitchen completes it) or "Cancel order" (cancelled on Shopify, restocked);
+  - orders the kitchen sent back: "Return to kitchen", or "Cancel order" (cash) /
+    "Refund (cash)" (card: refunded on Shopify, the money given back from the drawer).
+  A badge next to the number: Pending / Paid at cashier / Paid Visa. "History" opens the
+  closed orders. Refreshes itself; a bell rings for a new
+  order. After "Paid order" an 80 mm receipt marked "PAID AT CASHIER" is printed (same
+  printer set-up as the kiosk's success page). Sign in with the cashier's Shopify customer
+  account (role "cashier" in Laravel).
+  Everything goes through the App Proxy; nothing secret is in the page.
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+{{ 'kiosk-staff.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'kiosk-staff.js' | asset_url }}" defer="defer"></script>
+{%- if section.settings.full_screen -%}
+  {%- render 'kiosk-staff-full-screen' -%}
+{%- endif -%}
+
+<kiosk-cashier
+  class="kiosk-staff kiosk-staff--cashier"
+  data-proxy-path="{{ section.settings.proxy_path | default: '/apps/kiosk' | escape }}"
+  data-refresh-seconds="{{ section.settings.refresh_seconds }}"
+  data-bell="{{ section.settings.bell }}"
+  data-label-waiting-one="{{ section.settings.label_waiting_one | escape }}"
+  data-label-waiting-many="{{ section.settings.label_waiting_many | escape }}"
+  data-label-total="{{ section.settings.label_total | escape }}"
+  data-label-subtotal="{{ section.settings.receipt_subtotal | escape }}"
+  data-label-total-collected="{{ section.settings.label_total_collected | escape }}"
+  data-label-total-card="{{ section.settings.label_total_card | escape }}"
+  data-label-paid="{{ section.settings.label_paid | escape }}"
+  data-label-cancel="{{ section.settings.label_cancel | escape }}"
+  data-label-return="{{ section.settings.label_return | escape }}"
+  data-label-refund="{{ section.settings.label_refund | escape }}"
+  data-label-sent-back="{{ section.settings.label_sent_back | escape }}"
+  data-label-confirm-cancel="{{ section.settings.label_confirm_cancel | escape }}"
+  data-label-confirm-cancel-returned="{{ section.settings.label_confirm_cancel_returned | escape }}"
+  data-label-confirm-refund="{{ section.settings.label_confirm_refund | escape }}"
+  data-label-keep="{{ section.settings.label_keep | escape }}"
+  data-label-yes-cancel="{{ section.settings.label_yes_cancel | escape }}"
+  data-label-yes-refund="{{ section.settings.label_yes_refund | escape }}"
+  data-badge-pending="{{ section.settings.badge_pending | escape }}"
+  data-badge-cashier="{{ section.settings.badge_cashier | escape }}"
+  data-badge-visa="{{ section.settings.badge_visa | escape }}"
+  data-msg-paid="{{ section.settings.msg_paid | escape }}"
+  data-msg-cancelled="{{ section.settings.msg_cancelled | escape }}"
+  data-msg-returned="{{ section.settings.msg_returned | escape }}"
+  data-msg-refunded="{{ section.settings.msg_refunded | escape }}"
+  data-msg-new="{{ section.settings.msg_new | escape }}"
+  data-print-on-paid="{{ section.settings.print_on_paid }}"
+>
+  {%- render 'kiosk-staff-bar', icon: 'cash', title: section.settings.title, logout_label: section.settings.logout_label, history_url: section.settings.history_url, history_label: section.settings.history_label -%}
+
+  <main class="kiosk-staff__main">
+    <div class="kiosk-staff__head">
+      <h1 class="kiosk-staff__heading">{{ section.settings.heading }}</h1>
+      <span class="kiosk-staff__hint">{{ section.settings.hint }}</span>
+    </div>
+    <p class="kiosk-alert kiosk-alert--error" data-staff-error role="alert" hidden></p>
+    <div class="kiosk-staff__loading" data-staff-loading><span class="kiosk-spinner"></span></div>
+    <div class="kiosk-staff__empty" data-staff-empty hidden>
+      {% render 'kiosk-icon', icon: 'check', size: 56 %}
+      <span>{{ section.settings.empty }}</span>
+    </div>
+    <ul class="kiosk-cashier__list" role="list" data-cashier-list></ul>
+  </main>
+
+  {%- comment -%} Receipt printed after "Paid order": off screen, the only thing printed. {%- endcomment -%}
+  <div class="kiosk-cashier__receipt" aria-hidden="true">
+    <div class="kiosk-receipt" data-cashier-receipt>
+      <div class="kiosk-receipt__center">
+        <strong class="kiosk-receipt__brand">{{ section.settings.receipt_brand }}</strong>
+        <span data-receipt-branch></span>
+        <span data-receipt-date></span>
+      </div>
+      <hr class="kiosk-receipt__rule">
+      <div class="kiosk-receipt__center">
+        <span>{{ section.settings.receipt_order_label }}</span>
+        <strong class="kiosk-receipt__number" data-receipt-number></strong>
+        <span data-receipt-customer></span>
+      </div>
+      <hr class="kiosk-receipt__rule">
+      <div data-receipt-lines></div>
+      <hr class="kiosk-receipt__rule">
+      <div data-receipt-discounts></div>
+      <div class="kiosk-receipt__row" data-receipt-tax-row hidden>
+        <span>{{ section.settings.receipt_tax }}</span><span data-receipt-tax></span>
+      </div>
+      <div class="kiosk-receipt__row kiosk-receipt__total">
+        <span>{{ section.settings.receipt_total }}</span><span data-receipt-total></span>
+      </div>
+      <div class="kiosk-receipt__row">
+        <span>{{ section.settings.receipt_payment_label }}</span><span>{{ section.settings.receipt_payment }}</span>
+      </div>
+      <p class="kiosk-receipt__status">{{ section.settings.receipt_status }}</p>
+      {%- if section.settings.receipt_instruction != blank -%}
+        <p class="kiosk-receipt__center">{{ section.settings.receipt_instruction }}</p>
+      {%- endif -%}
+      {%- if section.settings.receipt_footer != blank -%}
+        <p class="kiosk-receipt__center">{{ section.settings.receipt_footer }}</p>
+      {%- endif -%}
+    </div>
+  </div>
+
+  {%- render 'kiosk-staff-start', settings: section.settings -%}
+</kiosk-cashier>
+
+{% schema %}
+{
+  "name": "Kiosk: cashier",
+  "tag": "section",
+  "class": "kiosk-section-staff",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Top bar title", "default": "Cashier" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Orders to settle" },
+    { "type": "text", "id": "hint", "label": "Text next to the heading", "default": "New cash orders and orders sent back by the kitchen · oldest first" },
+    { "type": "text", "id": "empty", "label": "No orders", "default": "Nothing to settle." },
+    { "type": "text", "id": "history_label", "label": "History button", "default": "History" },
+    { "type": "url", "id": "history_url", "label": "History page", "info": "Empty = /pages/cashier-history" },
+    { "type": "header", "content": "Screen" },
+    { "type": "checkbox", "id": "bell", "label": "Ring a bell for a new order", "default": true },
+    { "type": "range", "id": "refresh_seconds", "label": "Check for new orders every", "min": 3, "max": 30, "step": 1, "unit": "s", "default": 4 },
+    { "type": "checkbox", "id": "full_screen", "label": "Hide the theme's header and footer", "default": true },
+    { "type": "text", "id": "logout_label", "label": "Sign out button", "default": "Log out" },
+    { "type": "text", "id": "start_title", "label": "Start screen title", "default": "Start the cashier screen" },
+    { "type": "text", "id": "start_text", "label": "Start screen text", "default": "Tap once so the screen can ring the bell for new orders." },
+    { "type": "text", "id": "start_button", "label": "Start button", "default": "Start" },
+    { "type": "header", "content": "Order card" },
+    { "type": "text", "id": "label_waiting_one", "label": "Count (one)", "default": "1 order" },
+    { "type": "text", "id": "label_waiting_many", "label": "Count (several)", "default": "[count] orders", "info": "[count] is filled in." },
+    { "type": "text", "id": "badge_pending", "label": "Badge: not paid yet", "default": "Pending" },
+    { "type": "text", "id": "badge_cashier", "label": "Badge: cash paid", "default": "Paid at cashier" },
+    { "type": "text", "id": "badge_visa", "label": "Badge: card paid", "default": "Paid Visa" },
+    { "type": "text", "id": "label_total", "label": "Total (new order)", "default": "Total to collect" },
+    { "type": "text", "id": "label_total_collected", "label": "Total (cash, sent back)", "default": "Collected in cash" },
+    { "type": "text", "id": "label_total_card", "label": "Total (card, sent back)", "default": "Paid by card" },
+    { "type": "text", "id": "label_paid", "label": "Paid button", "default": "Paid order" },
+    { "type": "text", "id": "label_cancel", "label": "Cancel button", "default": "Cancel order" },
+    { "type": "text", "id": "label_return", "label": "Return to kitchen button", "default": "Return to kitchen" },
+    { "type": "text", "id": "label_refund", "label": "Refund button (card)", "default": "Refund (cash)" },
+    { "type": "text", "id": "label_sent_back", "label": "Sent back line", "default": "Sent back by the kitchen at [time]", "info": "[time] is filled in." },
+    { "type": "text", "id": "label_confirm_cancel", "label": "Cancel question (new order)", "default": "Cancel order [number]? It won’t go to the kitchen." },
+    { "type": "text", "id": "label_confirm_cancel_returned", "label": "Cancel question (cash, sent back)", "default": "Cancel order [number]? Give the customer the cash back." },
+    { "type": "text", "id": "label_confirm_refund", "label": "Refund question (card)", "default": "Refund order [number] in cash from the drawer?" },
+    { "type": "text", "id": "label_keep", "label": "Keep button", "default": "Keep it" },
+    { "type": "text", "id": "label_yes_cancel", "label": "Confirm cancel button", "default": "Yes, cancel" },
+    { "type": "text", "id": "label_yes_refund", "label": "Confirm refund button", "default": "Yes, refund" },
+    { "type": "text", "id": "msg_paid", "label": "After Paid", "default": "Order [number] paid — sent to the kitchen" },
+    { "type": "text", "id": "msg_cancelled", "label": "After Cancel", "default": "Order [number] cancelled" },
+    { "type": "text", "id": "msg_returned", "label": "After Return to kitchen", "default": "Order [number] back in the kitchen" },
+    { "type": "text", "id": "msg_refunded", "label": "After Refund", "default": "Order [number] refunded — stock returned" },
+    { "type": "text", "id": "msg_new", "label": "New order", "default": "New order [number]" },
+    { "type": "header", "content": "Receipt (80 mm)" },
+    { "type": "checkbox", "id": "print_on_paid", "label": "Print a receipt after Paid order", "default": true, "info": "Prints without a dialog only when the browser runs with --kiosk-printing." },
+    { "type": "text", "id": "receipt_brand", "label": "Brand line", "default": "YOUR BRAND" },
+    { "type": "text", "id": "receipt_order_label", "label": "Order label", "default": "ORDER" },
+    { "type": "text", "id": "receipt_tax", "label": "Tax label", "default": "Includes VAT" },
+    { "type": "text", "id": "receipt_total", "label": "Total label", "default": "Total" },
+    { "type": "text", "id": "receipt_subtotal", "label": "Subtotal label (orders with a discount)", "default": "Subtotal" },
+    { "type": "text", "id": "receipt_payment_label", "label": "Payment label", "default": "Payment" },
+    { "type": "text", "id": "receipt_payment", "label": "Payment method", "default": "Cash" },
+    { "type": "text", "id": "receipt_status", "label": "Status (boxed)", "default": "PAID AT CASHIER" },
+    { "type": "text", "id": "receipt_instruction", "label": "Instruction", "default": "Your order is being prepared. We’ll call your name." },
+    { "type": "text", "id": "receipt_footer", "label": "Footer", "default": "Thank you!" },
+    { "type": "header", "content": "Connection" },
+    { "type": "text", "id": "proxy_path", "label": "App proxy path", "default": "/apps/kiosk" }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk: cashier" }]
+}
+{% endschema %}

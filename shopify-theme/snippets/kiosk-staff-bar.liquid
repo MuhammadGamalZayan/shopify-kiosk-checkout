@@ -1,0 +1,51 @@
+{%- comment -%}
+  Top bar of the cashier / kitchen screens: title, branch (from Laravel), count, sound
+  on/off, sign out, and the toast area.
+  Usage: {% render 'kiosk-staff-bar', icon: 'cash', title: 'Cashier', logout_label: 'Log out', login_path: '/pages/login' %}
+  Optional: history_label (+ history_url, default /pages/cashier-history) adds a History link;
+  back_label + back_url add a link back (the history page).
+  Sign out goes through Shopify; the role guard then sends the signed-out screen to the login page.
+{%- endcomment -%}
+<header class="kiosk-staff__bar">
+  <div class="kiosk-staff__bar-title">
+    {% render 'kiosk-icon', icon: icon, size: 28 %}
+    <span class="kiosk-staff__title">{{ title }}</span>
+    <span class="kiosk-staff__branch" data-staff-branch></span>
+  </div>
+  <div class="kiosk-staff__bar-actions">
+    <span class="kiosk-staff__count" data-staff-count aria-live="polite"></span>
+    {%- if history_label != blank -%}
+      <a href="{{ history_url | default: '/pages/cashier-history' | escape }}" class="kiosk-staff__link">
+        {%- render 'kiosk-icon', icon: 'history', size: 20 -%}<span>{{ history_label }}</span>
+      </a>
+    {%- endif -%}
+    {%- if back_label != blank -%}
+      <a href="{{ back_url | default: '/pages/cashier' | escape }}" class="kiosk-staff__link">
+        {%- render 'kiosk-icon', icon: 'arrow-left', size: 20 -%}<span>{{ back_label }}</span>
+      </a>
+    {%- endif -%}
+    {%- unless hide_sound -%}
+    <button type="button" class="kiosk-staff__sound" data-staff-sound aria-pressed="true">
+      <span class="kiosk-staff__sound-on">{% render 'kiosk-icon', icon: 'bell', size: 20 %}<span>Sound on</span></span>
+      <span class="kiosk-staff__sound-off">{% render 'kiosk-icon', icon: 'bell-off', size: 20 %}<span>Sound off</span></span>
+    </button>
+    {%- endunless -%}
+    {%- liquid
+      assign login_path = login_path | default: '/pages/login'
+      assign logout_url = routes.account_logout_url
+      if logout_url contains '?'
+        assign logout_url = logout_url | append: '&'
+      else
+        assign logout_url = logout_url | append: '?'
+      endif
+      assign encoded_login = login_path | url_encode
+      assign logout_url = logout_url | append: 'return_url=' | append: encoded_login | append: '&return_to=' | append: encoded_login
+    -%}
+    <a href="{{ logout_url | escape }}" class="kiosk-staff__logout" data-kiosk-logout>
+      {%- render 'kiosk-icon', icon: 'logout', size: 20 -%}<span>{{ logout_label | default: 'Log out' }}</span>
+    </a>
+  </div>
+</header>
+<div class="kiosk-staff__toast" data-staff-toast role="status" aria-live="polite" hidden>
+  {% render 'kiosk-icon', icon: 'bell', size: 20 %}<span data-staff-toast-text></span>
+</div>

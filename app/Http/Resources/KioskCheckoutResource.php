@@ -3,8 +3,8 @@
 namespace App\Http\Resources;
 
 use App\Enums\PaymentMethod;
+use App\Http\Resources\Concerns\PresentsPrices;
 use App\Models\KioskCheckout;
-use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -16,6 +16,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class KioskCheckoutResource extends JsonResource
 {
+    use PresentsPrices;
+
     /**
      * @return array<string, mixed>
      */
@@ -54,20 +56,11 @@ class KioskCheckoutResource extends JsonResource
                 'title' => $line['title'],
                 'variant_title' => $line['variant_title'],
                 'quantity' => $line['quantity'],
-                'options' => array_values($line['properties'] ?? []),
                 'note' => $line['note'],
-                'line_total' => $this->money($line['line_total']),
+                ...$this->linePrices($line),
             ], $this->lines),
             'tax' => $this->order_tax ? $this->money($this->order_tax) : null,
-            'total' => $this->money($this->total),
+            ...$this->orderPrices(),
         ];
-    }
-
-    /**
-     * @return array{amount: int, formatted: string}
-     */
-    private function money(int $amount): array
-    {
-        return ['amount' => $amount, 'formatted' => Money::format($amount, $this->currency)];
     }
 }

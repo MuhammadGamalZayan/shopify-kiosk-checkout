@@ -25,6 +25,8 @@
   data-label-paid="{{ section.settings.label_paid | escape }}"
   data-label-pending="{{ section.settings.label_pending | escape }}"
   data-label-tax="{{ section.settings.label_tax | escape }}"
+  data-label-free="{{ section.settings.label_free | escape }}"
+  data-label-saved="{{ section.settings.label_saved | escape }}"
   data-thanks="{{ section.settings.thanks | escape }}"
   data-subtitle="{{ section.settings.subtitle | escape }}"
   data-paid-waiting="{{ section.settings.paid_waiting | escape }}"
@@ -65,6 +67,12 @@
         <div class="kiosk-success__card">
           <h2 class="kiosk-heading">{{ section.settings.items_heading }}</h2>
           <ul class="kiosk-success__lines" role="list" data-kiosk-success-lines></ul>
+          <div class="kiosk-success__discounts" data-kiosk-success-discount-rows hidden>
+            <div class="kiosk-success__row kiosk-muted">
+              <span>{{ section.settings.label_subtotal }}</span><span data-kiosk-success-subtotal></span>
+            </div>
+            <div data-kiosk-success-discounts></div>
+          </div>
           <div class="kiosk-success__row kiosk-muted" data-kiosk-success-tax-row hidden>
             <span>{{ section.settings.label_tax }}</span><span data-kiosk-success-tax></span>
           </div>
@@ -105,6 +113,12 @@
           <hr class="kiosk-receipt__rule">
           <div data-kiosk-receipt-lines></div>
           <hr class="kiosk-receipt__rule">
+          <div data-kiosk-receipt-discount-rows hidden>
+            <div class="kiosk-receipt__row">
+              <span>{{ section.settings.label_subtotal }}</span><span data-kiosk-receipt-subtotal></span>
+            </div>
+            <div data-kiosk-receipt-discounts></div>
+          </div>
           <div class="kiosk-receipt__row" data-kiosk-receipt-tax-row hidden>
             <span>{{ section.settings.label_tax }}</span><span data-kiosk-receipt-tax></span>
           </div>
@@ -114,6 +128,7 @@
           <div class="kiosk-receipt__row">
             <span>{{ section.settings.payment_label }}</span><span data-kiosk-receipt-payment></span>
           </div>
+          <p class="kiosk-receipt__center kiosk-receipt__saved" data-kiosk-receipt-saved hidden></p>
           <hr class="kiosk-receipt__rule">
           <p class="kiosk-receipt__center" data-kiosk-receipt-instruction></p>
           {%- if section.settings.receipt_footer != blank -%}
@@ -147,6 +162,9 @@
     { "type": "text", "id": "items_heading", "label": "Items heading", "default": "Your items" },
     { "type": "text", "id": "label_tax", "label": "Tax label", "default": "Includes VAT" },
     { "type": "text", "id": "total_label", "label": "Total label", "default": "Total" },
+    { "type": "text", "id": "label_subtotal", "label": "Subtotal label (orders with a discount)", "default": "Subtotal" },
+    { "type": "text", "id": "label_free", "label": "Free item", "default": "FREE" },
+    { "type": "text", "id": "label_saved", "label": "Receipt: saving line", "default": "YOU SAVED [amount]", "info": "[amount] is filled in." },
     { "type": "text", "id": "print_label", "label": "Print button", "default": "Print receipt" },
     { "type": "text", "id": "new_order", "label": "New order button", "default": "Start a new order" },
     { "type": "text", "id": "return_text_before", "label": "Countdown text (before)", "default": "This screen goes back to the menu in" },

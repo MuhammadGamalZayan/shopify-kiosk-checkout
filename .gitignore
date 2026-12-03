@@ -30,3 +30,7 @@ Thumbs.db
 /deploy
 *.zip
 .claude/settings.local.json
+
+# Local POS terminal test page (not part of the theme)
+/shopify-theme/pos-test.html
+/.staff-test

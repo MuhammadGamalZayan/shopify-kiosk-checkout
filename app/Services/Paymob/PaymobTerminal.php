@@ -39,7 +39,7 @@ class PaymobTerminal
 
         $orderId = $response->json('id');
         if ($response->failed() || $orderId === null) {
-            throw new PaymobException("Paymob did not create the terminal order (HTTP {$response->status()}).");
+            throw new PaymobException("Paymob did not create the terminal order (HTTP {$response->status()}).".$this->describe($response));
         }
 
         return (string) $orderId;
@@ -98,7 +98,7 @@ class PaymobTerminal
         $token = (string) $response->json('token', '');
 
         if ($response->failed() || $token === '') {
-            throw new PaymobException("Paymob refused the API key (HTTP {$response->status()}).");
+            throw new PaymobException("Paymob refused the API key (HTTP {$response->status()}).".$this->describe($response));
         }
 
         // Paymob auth tokens last about an hour.
@@ -121,6 +121,25 @@ class PaymobTerminal
         } catch (ConnectionException $exception) {
             throw new PaymobException('Paymob is unreachable: '.$exception->getMessage(), previous: $exception);
         }
+    }
+
+    /**
+     * Paymob's own words for a failed call (its "detail"/"message" and, on 429,
+     * how long to wait) — for the log, so a refusal can be told apart from a block.
+     */
+    private function describe(Response $response): string
+    {
+        $detail = $this->firstString((array) $response->json(), ['detail', 'message', 'error']);
+        if ($detail === null) {
+            $detail = trim(mb_substr(strip_tags($response->body()), 0, 200));
+        }
+
+        $parts = array_filter([
+            $detail !== '' ? 'Paymob says: '.$detail : null,
+            $response->header('Retry-After') !== '' ? 'Retry-After: '.$response->header('Retry-After') : null,
+        ]);
+
+        return $parts === [] ? '' : ' '.implode(' · ', $parts);
     }
 
     /**

@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "login": {
+      "type": "kiosk-login",
+      "settings": {}
+    }
+  },
+  "order": ["login"]
+}

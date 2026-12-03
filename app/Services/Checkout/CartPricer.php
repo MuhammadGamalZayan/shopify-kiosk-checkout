@@ -7,8 +7,9 @@ use App\Services\Shopify\ShopifyAdmin;
 use App\Support\Money;
 
 /**
- * Prices the kiosk cart from Shopify itself. Nothing price-related from the browser
- * is trusted: the browser's total is only compared, to tell the customer when
+ * Prices the kiosk cart from Shopify itself: prices and stock from the Admin API, then
+ * the discounts from Shopify's own cart (DiscountPricer). Nothing price-related from the
+ * browser is trusted: the browser's total is only compared, to tell the customer when
  * something changed since the page was loaded.
  */
 class CartPricer
@@ -31,15 +32,62 @@ class CartPricer
         }
         GRAPHQL;
 
-    public function __construct(private readonly ShopifyAdmin $shopify) {}
+    public function __construct(
+        private readonly ShopifyAdmin $shopify,
+        private readonly DiscountPricer $discounts,
+    ) {}
 
     /**
+     * Prices for the kiosk page: Shopify's prices, stock and discounts (with the coupon,
+     * if any). An unusable coupon is not an error here: it comes back with applied: false
+     * and the reason, and the prices without it.
+     *
      * @param  list<array{variant_id: int, quantity: int, properties?: array<string, string>|null, note?: string|null}>  $requestedLines
-     * @return array{lines: list<array<string, mixed>>, total: int}
+     * @return array{lines: list<array<string, mixed>>, subtotal: int, discounts: list<array{label: string, code: string|null, amount: int}>, discount_total: int, total: int, coupon: array{code: string, applied: bool, message: string|null}|null}
      *
      * @throws CheckoutProblem
      */
-    public function price(array $requestedLines, int $expectedTotal): array
+    public function quote(array $requestedLines, ?string $couponCode = null, ?string $buyerIp = null): array
+    {
+        return $this->discounts->apply($this->basePrices($requestedLines), $couponCode, $buyerIp);
+    }
+
+    /**
+     * Prices for placing the order. The coupon must still apply, and the total must be the
+     * one the customer saw (expected_total), otherwise nothing is ordered.
+     *
+     * @param  list<array{variant_id: int, quantity: int, properties?: array<string, string>|null, note?: string|null}>  $requestedLines
+     * @return array{lines: list<array<string, mixed>>, subtotal: int, discounts: list<array{label: string, code: string|null, amount: int}>, discount_total: int, total: int, coupon: array{code: string, applied: bool, message: string|null}|null}
+     *
+     * @throws CheckoutProblem
+     */
+    public function price(array $requestedLines, int $expectedTotal, ?string $couponCode = null, ?string $buyerIp = null): array
+    {
+        $priced = $this->quote($requestedLines, $couponCode, $buyerIp);
+
+        if ($priced['coupon'] !== null && ! $priced['coupon']['applied']) {
+            throw new CheckoutProblem('coupon_not_applicable', (string) $priced['coupon']['message']);
+        }
+
+        if ($priced['total'] !== $expectedTotal) {
+            throw new CheckoutProblem(
+                'price_changed',
+                'Some prices have changed since you opened this page. Please check your order and try again.',
+            );
+        }
+
+        return $priced;
+    }
+
+    /**
+     * Shopify's own price for each line, before discounts, after checking stock.
+     *
+     * @param  list<array{variant_id: int, quantity: int, properties?: array<string, string>|null, note?: string|null}>  $requestedLines
+     * @return list<array<string, mixed>>
+     *
+     * @throws CheckoutProblem
+     */
+    private function basePrices(array $requestedLines): array
     {
         $variantIds = array_values(array_unique(array_map(fn (array $line): int => $line['variant_id'], $requestedLines)));
         $variants = $this->fetchVariants($variantIds);
@@ -47,13 +95,11 @@ class CartPricer
         $this->assertAvailable($requestedLines, $variants);
 
         $lines = [];
-        $total = 0;
 
         foreach ($requestedLines as $line) {
             $variant = $variants[$line['variant_id']];
             $unitPrice = Money::fromDecimal((string) $variant['price']);
             $lineTotal = $unitPrice * $line['quantity'];
-            $total += $lineTotal;
 
             $lines[] = [
                 'variant_id' => $line['variant_id'],
@@ -67,14 +113,7 @@ class CartPricer
             ];
         }
 
-        if ($total !== $expectedTotal) {
-            throw new CheckoutProblem(
-                'price_changed',
-                'Some prices have changed since you opened this page. Please check your order and try again.',
-            );
-        }
-
-        return ['lines' => $lines, 'total' => $total];
+        return $lines;
     }
 
     /**

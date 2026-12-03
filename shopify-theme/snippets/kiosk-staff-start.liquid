@@ -1,0 +1,12 @@
+{%- comment -%}
+  "Start" screen of the cashier / kitchen pages. Browsers only allow sound after a tap
+  on the page, so the screen waits for one tap (and asks to show notifications).
+{%- endcomment -%}
+<div class="kiosk-staff__start" data-staff-start>
+  <div class="kiosk-staff__start-card">
+    <span class="kiosk-dialog__icon kiosk-dialog__icon--brand">{% render 'kiosk-icon', icon: 'bell', size: 40 %}</span>
+    <h2 class="kiosk-dialog__title">{{ settings.start_title }}</h2>
+    <p class="kiosk-dialog__text">{{ settings.start_text }}</p>
+    <button type="button" class="kiosk-button kiosk-button--primary kiosk-button--xl" data-staff-start-button>{{ settings.start_button }}</button>
+  </div>
+</div>

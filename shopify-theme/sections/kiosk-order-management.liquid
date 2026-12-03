@@ -1,0 +1,130 @@
+{%- comment -%}
+  Kitchen screen ("Order Management"): the branch's paid orders on a board —
+  New → In Progress → Ready → Completed. The top button moves an order forward, "Move to"
+  moves it back, and a card can be dragged to another column (touch: press and hold,
+  then drag; a normal swipe scrolls). Completed marks a cash order paid and fulfils every
+  order on Shopify, and is final. "Send to cashier" (asks once more) takes an order off the
+  board and back to the cashier, until it is completed.
+  Card orders arrive when paid on the machine, cash orders when the cashier presses Paid;
+  a bell rings for each new one. Sign in with the kitchen's Shopify customer account
+  (role "kitchen" in Laravel). Everything goes through the App Proxy.
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+{{ 'kiosk-staff.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'kiosk-staff.js' | asset_url }}" defer="defer"></script>
+{%- if section.settings.full_screen -%}
+  {%- render 'kiosk-staff-full-screen' -%}
+{%- endif -%}
+
+<kiosk-order-management
+  class="kiosk-staff kiosk-staff--kitchen"
+  data-proxy-path="{{ section.settings.proxy_path | default: '/apps/kiosk' | escape }}"
+  data-refresh-seconds="{{ section.settings.refresh_seconds }}"
+  data-bell="{{ section.settings.bell }}"
+  data-show-in-progress="{{ section.settings.show_in_progress }}"
+  data-show-ready="{{ section.settings.show_ready }}"
+  data-show-customer="{{ section.settings.show_customer }}"
+  data-col-new="{{ section.settings.col_new | escape }}"
+  data-col-in-progress="{{ section.settings.col_in_progress | escape }}"
+  data-col-ready="{{ section.settings.col_ready | escape }}"
+  data-col-completed="{{ section.settings.col_completed | escape }}"
+  data-label-accept="{{ section.settings.label_accept | escape }}"
+  data-label-ready="{{ section.settings.label_ready | escape }}"
+  data-label-complete="{{ section.settings.label_complete | escape }}"
+  data-label-move-to="{{ section.settings.label_move_to | escape }}"
+  data-label-done="{{ section.settings.label_done | escape }}"
+  data-label-items="{{ section.settings.label_items | escape }}"
+  data-label-customer="{{ section.settings.label_customer | escape }}"
+  data-badge-cashier="{{ section.settings.badge_cashier | escape }}"
+  data-badge-visa="{{ section.settings.badge_visa | escape }}"
+  data-label-send="{{ section.settings.label_send | escape }}"
+  data-label-send-question="{{ section.settings.label_send_question | escape }}"
+  data-label-send-yes="{{ section.settings.label_send_yes | escape }}"
+  data-label-keep="{{ section.settings.label_keep | escape }}"
+  data-msg-sent="{{ section.settings.msg_sent | escape }}"
+  data-label-empty="{{ section.settings.label_empty | escape }}"
+  data-label-count="{{ section.settings.label_count | escape }}"
+  data-msg-new="{{ section.settings.msg_new | escape }}"
+>
+  {%- render 'kiosk-staff-bar', icon: 'ice-cream', title: section.settings.title, logout_label: section.settings.logout_label -%}
+
+  <div class="kiosk-board__tools">
+    <label class="kiosk-board__filter">
+      <span class="kiosk-board__filter-label">{{ section.settings.label_view }}</span>
+      <select class="kiosk-board__select" data-board-range>
+        <option value="today">{{ section.settings.label_today }}</option>
+        <option value="yesterday">{{ section.settings.label_yesterday }}</option>
+        <option value="week">{{ section.settings.label_week }}</option>
+      </select>
+    </label>
+    <button type="button" class="kiosk-board__sort" data-board-sort data-newest="false">
+      <span data-board-sort-oldest>{{ section.settings.label_oldest }} ↑</span>
+      <span data-board-sort-newest hidden>{{ section.settings.label_newest }} ↓</span>
+    </button>
+    <span class="kiosk-board__help">{{ section.settings.help }}</span>
+  </div>
+
+  <p class="kiosk-alert kiosk-alert--error kiosk-board__error" data-staff-error role="alert" hidden></p>
+
+  <main class="kiosk-board" data-board></main>
+
+  {%- render 'kiosk-staff-start', settings: section.settings -%}
+</kiosk-order-management>
+
+{% schema %}
+{
+  "name": "Kiosk: order management",
+  "tag": "section",
+  "class": "kiosk-section-staff",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Top bar title", "default": "Order Management" },
+    { "type": "header", "content": "Columns" },
+    { "type": "checkbox", "id": "show_in_progress", "label": "Show the In Progress column", "default": true },
+    { "type": "checkbox", "id": "show_ready", "label": "Show the Ready column", "default": true },
+    { "type": "text", "id": "col_new", "label": "New", "default": "New" },
+    { "type": "text", "id": "col_in_progress", "label": "In Progress", "default": "In Progress" },
+    { "type": "text", "id": "col_ready", "label": "Ready", "default": "Ready" },
+    { "type": "text", "id": "col_completed", "label": "Completed", "default": "Completed" },
+    { "type": "text", "id": "label_empty", "label": "Empty column", "default": "No orders" },
+    { "type": "header", "content": "Screen" },
+    { "type": "checkbox", "id": "bell", "label": "Ring a bell for a new order", "default": true },
+    { "type": "checkbox", "id": "show_customer", "label": "Show the customer's name and phone", "default": true },
+    { "type": "range", "id": "refresh_seconds", "label": "Check for new orders every", "min": 3, "max": 30, "step": 1, "unit": "s", "default": 4 },
+    { "type": "checkbox", "id": "full_screen", "label": "Hide the theme's header and footer", "default": true },
+    { "type": "text", "id": "logout_label", "label": "Sign out button", "default": "Log out" },
+    { "type": "text", "id": "start_title", "label": "Start screen title", "default": "Start the kitchen screen" },
+    { "type": "text", "id": "start_text", "label": "Start screen text", "default": "Tap once so the screen can ring the bell for new orders." },
+    { "type": "text", "id": "start_button", "label": "Start button", "default": "Start" },
+    { "type": "text", "id": "help", "label": "Help text", "default": "Drag a card to another column (touch: press and hold, then drag) · or use its buttons" },
+    { "type": "header", "content": "Filters" },
+    { "type": "text", "id": "label_view", "label": "Filter label", "default": "View orders" },
+    { "type": "text", "id": "label_today", "label": "Today", "default": "Today" },
+    { "type": "text", "id": "label_yesterday", "label": "Yesterday", "default": "Yesterday" },
+    { "type": "text", "id": "label_week", "label": "Last 7 days", "default": "Last 7 days" },
+    { "type": "text", "id": "label_oldest", "label": "Oldest first", "default": "Oldest first" },
+    { "type": "text", "id": "label_newest", "label": "Newest first", "default": "Newest first" },
+    { "type": "header", "content": "Order card" },
+    { "type": "text", "id": "label_accept", "label": "Button in New", "default": "Accept" },
+    { "type": "text", "id": "label_ready", "label": "Button to Ready", "default": "Ready" },
+    { "type": "text", "id": "label_complete", "label": "Button to Completed", "default": "Complete" },
+    { "type": "text", "id": "label_move_to", "label": "Move back", "default": "Move to [column]", "info": "[column] is filled in." },
+    { "type": "text", "id": "label_done", "label": "Completed mark", "default": "Done" },
+    { "type": "text", "id": "label_items", "label": "Items heading", "default": "ITEMS" },
+    { "type": "text", "id": "label_customer", "label": "Customer heading", "default": "CUSTOMER" },
+    { "type": "text", "id": "badge_cashier", "label": "Badge: cash paid", "default": "Paid at cashier" },
+    { "type": "text", "id": "badge_visa", "label": "Badge: card paid", "default": "Paid Visa" },
+    { "type": "text", "id": "label_send", "label": "Send to cashier button", "default": "Send to cashier" },
+    { "type": "text", "id": "label_send_question", "label": "Send to cashier question", "default": "Send [number] back to the cashier? It leaves the kitchen." },
+    { "type": "text", "id": "label_send_yes", "label": "Confirm send button", "default": "Yes, send" },
+    { "type": "text", "id": "label_keep", "label": "Keep button", "default": "Keep it" },
+    { "type": "text", "id": "msg_sent", "label": "After Send to cashier", "default": "Order [number] sent to the cashier" },
+    { "type": "text", "id": "label_count", "label": "Count in the top bar", "default": "[count] in the kitchen" },
+    { "type": "text", "id": "msg_new", "label": "New order", "default": "New order [number]" },
+    { "type": "header", "content": "Connection" },
+    { "type": "text", "id": "proxy_path", "label": "App proxy path", "default": "/apps/kiosk" }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk: order management" }]
+}
+{% endschema %}

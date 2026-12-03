@@ -1,0 +1,110 @@
+{%- comment -%}
+  Kiosk checkout: coupon. The customer types the code or holds the coupon's barcode / QR
+  under the USB scanner (it types the code + Enter; the page catches it wherever the focus
+  is). One coupon per order; a new one replaces it. "Remove coupon" takes it off.
+
+  The page only sends the code. Laravel asks Shopify, which decides what it is worth
+  (and applies automatic and app discounts too); the summary and the lines show the result.
+{%- endcomment -%}
+{%- render 'kiosk-login-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'kiosk-checkout.js' | asset_url }}" defer="defer"></script>
+
+<div
+  class="kiosk-section kiosk-coupon-section"
+  style="--kiosk-pt: {{ section.settings.padding_top }}px; --kiosk-pb: {{ section.settings.padding_bottom }}px;"
+>
+  <div class="kiosk-container">
+    <kiosk-coupon
+      class="kiosk-coupon"
+      data-proxy-path="{{ section.settings.proxy_path | default: '/apps/kiosk' | escape }}"
+      data-scanner="{{ section.settings.scanner }}"
+      data-msg-saving="{{ section.settings.msg_saving | escape }}"
+      data-msg-connection="{{ section.settings.msg_connection | escape }}"
+      data-label-apply="{{ section.settings.apply_label | escape }}"
+      data-label-checking="{{ section.settings.checking_label | escape }}"
+      {% if cart.item_count == 0 %}hidden{% endif %}
+    >
+      <div class="kiosk-coupon__head">
+        <div class="kiosk-coupon__text">
+          <h2 class="kiosk-heading kiosk-coupon__title" id="KioskCouponTitle-{{ section.id }}">{{ section.settings.heading }}</h2>
+          {%- if section.settings.text != blank -%}
+            <p class="kiosk-coupon__hint">{{ section.settings.text }}</p>
+          {%- endif -%}
+        </div>
+        {%- if section.settings.scanner and section.settings.scanner_label != blank -%}
+          <span class="kiosk-coupon__scanner">
+            {%- render 'kiosk-icon', icon: 'barcode', size: 22 -%}
+            <span>{{ section.settings.scanner_label }}</span>
+          </span>
+        {%- endif -%}
+      </div>
+
+      <form class="kiosk-coupon__form" data-kiosk-coupon-form novalidate>
+        <label class="kiosk-coupon__field">
+          <span class="kiosk-visually-hidden">{{ section.settings.placeholder }}</span>
+          {%- render 'kiosk-icon', icon: 'tag', size: 24 -%}
+          <input
+            type="text"
+            class="kiosk-coupon__input"
+            data-kiosk-coupon-input
+            maxlength="200"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            placeholder="{{ section.settings.placeholder | escape }}"
+            aria-describedby="KioskCouponMessage-{{ section.id }}"
+          >
+        </label>
+        <button type="submit" class="kiosk-button kiosk-button--primary kiosk-coupon__apply" data-kiosk-coupon-apply disabled>
+          {{- section.settings.apply_label -}}
+        </button>
+      </form>
+
+      <div class="kiosk-coupon__applied" data-kiosk-coupon-applied hidden>
+        <span class="kiosk-coupon__check" aria-hidden="true">{%- render 'kiosk-icon', icon: 'check', size: 28 -%}</span>
+        <div class="kiosk-coupon__applied-text">
+          <span class="kiosk-coupon__code" data-kiosk-coupon-code></span>
+          <span class="kiosk-coupon__saving" data-kiosk-coupon-saving></span>
+        </div>
+        <button type="button" class="kiosk-coupon__remove" data-kiosk-coupon-remove>
+          {%- render 'kiosk-icon', icon: 'close', size: 20 -%}<span>{{ section.settings.remove_label }}</span>
+        </button>
+      </div>
+
+      <p class="kiosk-coupon__message" id="KioskCouponMessage-{{ section.id }}" data-kiosk-coupon-message role="alert" hidden></p>
+      {%- if section.settings.one_coupon_note != blank -%}
+        <p class="kiosk-coupon__note" data-kiosk-coupon-note hidden>{{ section.settings.one_coupon_note }}</p>
+      {%- endif -%}
+    </kiosk-coupon>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Kiosk checkout: coupon",
+  "tag": "section",
+  "class": "kiosk-section-coupon",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Have a coupon?" },
+    { "type": "text", "id": "text", "label": "Text", "default": "Type the code, or hold the barcode / QR under the scanner." },
+    { "type": "text", "id": "placeholder", "label": "Field placeholder", "default": "Coupon code" },
+    { "type": "text", "id": "apply_label", "label": "Apply button", "default": "Apply" },
+    { "type": "text", "id": "checking_label", "label": "Apply button while checking", "default": "Checking…" },
+    { "type": "text", "id": "remove_label", "label": "Remove button", "default": "Remove coupon" },
+    { "type": "text", "id": "msg_saving", "label": "Under the applied code", "default": "You save [amount]", "info": "[amount] is filled in." },
+    { "type": "text", "id": "one_coupon_note", "label": "Note under an applied coupon", "default": "One coupon per order. Scanning another code replaces this one." },
+    { "type": "text", "id": "msg_connection", "label": "Connection problem", "default": "We couldn’t check the coupon. Please try again." },
+    { "type": "header", "content": "Barcode / QR scanner" },
+    { "type": "checkbox", "id": "scanner", "label": "Read codes from a USB scanner", "default": true, "info": "The scanner must type the code and press Enter (the usual keyboard mode)." },
+    { "type": "text", "id": "scanner_label", "label": "Scanner badge", "default": "Scanner ready" },
+    { "type": "header", "content": "Connection" },
+    { "type": "text", "id": "proxy_path", "label": "App proxy path", "default": "/apps/kiosk" },
+    { "type": "header", "content": "Spacing" },
+    { "type": "range", "id": "padding_top", "label": "Top", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 },
+    { "type": "range", "id": "padding_bottom", "label": "Bottom", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk checkout: coupon" }]
+}
+{% endschema %}

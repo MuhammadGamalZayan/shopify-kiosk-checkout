@@ -72,6 +72,12 @@ class ShopifyOrderCreator
                 throw $exception;
             }
 
+            // A card order is already paid: it goes straight to the kitchen.
+            // A cash order waits for the cashier (CashierDesk::markPaid).
+            if ($checkout->payment_method === PaymentMethod::Card && $checkout->kitchen_status === null) {
+                $checkout->sendToKitchen();
+            }
+
             $checkout->forceFill([
                 'status' => CheckoutStatus::Completed,
                 'shopify_order_id' => $order['id'],
@@ -159,6 +165,24 @@ class ShopifyOrderCreator
             ], $checkout->lines),
         ];
 
+        if ($checkout->discount_total > 0) {
+            // orderCreate takes one discount for the whole order (no per-line or automatic
+            // discounts), so Shopify's discounts go in as one amount under the coupon's name.
+            // The lines keep their full prices; each discount is listed in the note.
+            $input['discountCode'] = ['itemFixedDiscountCode' => [
+                'code' => mb_substr($this->discountName($checkout), 0, 255),
+                'amountSet' => $money($checkout->discount_total),
+            ]];
+            $input['note'] .= PHP_EOL.'Discounts: '.implode('; ', array_map(
+                fn (array $discount): string => $discount['label'].' −'.Money::format($discount['amount'], $currency),
+                $checkout->discounts ?? [],
+            ));
+
+            if ($checkout->discount_code !== null) {
+                $input['customAttributes'][] = ['key' => 'Coupon', 'value' => $checkout->discount_code];
+            }
+        }
+
         if ($isCard) {
             $input['transactions'] = [[
                 'kind' => 'SALE',
@@ -181,6 +205,20 @@ class ShopifyOrderCreator
         }
 
         return $input;
+    }
+
+    /**
+     * The coupon, else the automatic discounts' titles.
+     */
+    private function discountName(KioskCheckout $checkout): string
+    {
+        if ($checkout->discount_code !== null) {
+            return $checkout->discount_code;
+        }
+
+        $titles = array_column($checkout->discounts ?? [], 'label');
+
+        return $titles === [] ? 'Kiosk discount' : implode(' + ', $titles);
     }
 
     /**

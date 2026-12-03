@@ -73,7 +73,8 @@ class SendCheckoutSms implements ShouldQueue
         return implode("\n", [
             "✔️ Dear {$checkout->customer_name},",
             "Your order {$checkout->shopify_order_name}",
-            'Total: '.Money::format($checkout->total, $checkout->currency),
+            'Total: '.Money::format($checkout->total, $checkout->currency)
+                .($checkout->discount_total > 0 ? ' (you saved '.Money::format($checkout->discount_total, $checkout->currency).')' : ''),
             'Payment Method: '.($checkout->payment_method === PaymentMethod::Card ? 'Card' : 'Cash'),
             "Items: {$itemsText}",
             '➡️ '.config('kiosk.instructions.'.$checkout->payment_method->value),

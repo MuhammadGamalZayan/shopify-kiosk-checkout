@@ -1,0 +1,134 @@
+{%- comment -%}
+  Kiosk: login (/pages/login, template kiosk-login).
+
+  Signed out: a "Sign in" button to Shopify's own customer login, which comes back here.
+  Signed in:  kiosk-role-guard asks Laravel what the account is and moves it on
+              (kiosk → home, cashier → cashier page, kitchen → kitchen page). This page
+              only shows "Opening your screen…", or a message if the account isn't
+              registered or Laravel can't be reached.
+  Nothing about the account is stored in the theme; Shopify keeps the sign-in.
+{%- endcomment -%}
+{%- render 'kiosk-role-guard' -%}
+{{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+{{ 'kiosk-staff.css' | asset_url | stylesheet_tag }}
+{%- if section.settings.full_screen -%}
+  {%- render 'kiosk-staff-full-screen' -%}
+{%- endif -%}
+
+{%- liquid
+  assign login_url = routes.account_login_url
+  if login_url contains '?'
+    assign separator = '&'
+  else
+    assign separator = '?'
+  endif
+  assign encoded_return = request.path | url_encode
+  # return_url: classic customer accounts; return_to: new customer accounts.
+  assign sign_in_url = login_url | append: separator | append: 'return_url=' | append: encoded_return | append: '&return_to=' | append: encoded_return
+
+  assign logout_url = routes.account_logout_url
+  if logout_url contains '?'
+    assign logout_url = logout_url | append: '&'
+  else
+    assign logout_url = logout_url | append: '?'
+  endif
+  assign logout_url = logout_url | append: 'return_url=' | append: encoded_return | append: '&return_to=' | append: encoded_return
+-%}
+
+<kiosk-login class="kiosk-login">
+  <div class="kiosk-login__card">
+    {%- if section.settings.logo != blank -%}
+      {%- assign logo_style = 'max-width: ' | append: section.settings.logo_width | append: 'px' -%}
+      {{ section.settings.logo | image_url: width: 720 | image_tag: class: 'kiosk-login__logo', alt: shop.name, loading: 'eager', style: logo_style }}
+    {%- else -%}
+      <span class="kiosk-login__mark">{% render 'kiosk-icon', icon: 'ice-cream', size: 44 %}</span>
+    {%- endif -%}
+
+    <div class="kiosk-login__state" data-login-state="signed-out" {% if customer %}hidden{% endif %}>
+      <h1 class="kiosk-login__title">{{ section.settings.title }}</h1>
+      <p class="kiosk-login__text">{{ section.settings.text }}</p>
+      <a href="{{ sign_in_url | escape }}" class="kiosk-button kiosk-button--primary kiosk-button--xl kiosk-login__button">
+        {%- render 'kiosk-icon', icon: 'user', size: 26 -%}
+        <span>{{ section.settings.button }}</span>
+      </a>
+    </div>
+
+    <div class="kiosk-login__state" data-login-state="checking" {% unless customer %}hidden{% endunless %}>
+      <span class="kiosk-spinner" aria-hidden="true"></span>
+      <p class="kiosk-login__text" role="status">{{ section.settings.checking }}</p>
+    </div>
+
+    <div class="kiosk-login__state" data-login-state="none" hidden>
+      <span class="kiosk-dialog__icon kiosk-dialog__icon--error">{% render 'kiosk-icon', icon: 'alert', size: 40 %}</span>
+      <h1 class="kiosk-login__title">{{ section.settings.none_title }}</h1>
+      <p class="kiosk-login__text">{{ section.settings.none_text }}</p>
+      {%- if customer.email != blank -%}
+        <p class="kiosk-login__who">{{ section.settings.signed_in_as }} <strong>{{ customer.email }}</strong></p>
+      {%- endif -%}
+      <a href="{{ logout_url | escape }}" class="kiosk-button kiosk-button--primary kiosk-button--xl kiosk-login__button" data-kiosk-logout>
+        {%- render 'kiosk-icon', icon: 'logout', size: 26 -%}
+        <span>{{ section.settings.logout }}</span>
+      </a>
+    </div>
+
+    <div class="kiosk-login__state" data-login-state="error" hidden>
+      <span class="kiosk-dialog__icon kiosk-dialog__icon--error">{% render 'kiosk-icon', icon: 'alert', size: 40 %}</span>
+      <h1 class="kiosk-login__title">{{ section.settings.error_title }}</h1>
+      <p class="kiosk-login__text">{{ section.settings.error_text }}</p>
+      <button type="button" class="kiosk-button kiosk-button--primary kiosk-button--xl kiosk-login__button" data-login-retry>{{ section.settings.retry }}</button>
+      <a href="{{ logout_url | escape }}" class="kiosk-login__link" data-kiosk-logout>{{ section.settings.logout }}</a>
+    </div>
+  </div>
+</kiosk-login>
+
+<script>
+  (function () {
+    if (customElements.get('kiosk-login')) return;
+    customElements.define('kiosk-login', class extends HTMLElement {
+      connectedCallback() {
+        this.querySelector('[data-login-retry]')?.addEventListener('click', () => window.location.reload());
+        // kiosk-role-guard may have answered before this element existed.
+        if (window.KioskRole) this.show(window.KioskRole);
+        document.addEventListener('kiosk:role', (event) => this.show(event.detail));
+      }
+
+      show(state) {
+        let name = 'checking';
+        if (!state.signedIn) name = 'signed-out';
+        else if (state.role === 'none') name = 'none';
+        else if (state.role === 'error') name = 'error';
+        this.querySelectorAll('[data-login-state]').forEach((element) => {
+          element.hidden = element.dataset.loginState !== name;
+        });
+      }
+    });
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Kiosk: login",
+  "tag": "section",
+  "class": "kiosk-section-login",
+  "settings": [
+    { "type": "image_picker", "id": "logo", "label": "Logo", "info": "Empty = an ice-cream icon." },
+    { "type": "range", "id": "logo_width", "label": "Logo width", "min": 80, "max": 360, "step": 10, "unit": "px", "default": 200 },
+    { "type": "checkbox", "id": "full_screen", "label": "Hide the theme's header and footer", "default": true },
+    { "type": "header", "content": "Signed out" },
+    { "type": "text", "id": "title", "label": "Title", "default": "Sign in" },
+    { "type": "text", "id": "text", "label": "Text", "default": "Sign in with the screen’s account. Kiosks open the menu, the cashier and the kitchen open their own screens." },
+    { "type": "text", "id": "button", "label": "Button", "default": "Sign in" },
+    { "type": "header", "content": "Signed in" },
+    { "type": "text", "id": "checking", "label": "While checking the account", "default": "Opening your screen…" },
+    { "type": "text", "id": "none_title", "label": "Account not registered: title", "default": "This account isn’t set up" },
+    { "type": "text", "id": "none_text", "label": "Account not registered: text", "default": "It isn’t registered as a kiosk, cashier or kitchen. Please ask the manager, or sign in with another account." },
+    { "type": "text", "id": "signed_in_as", "label": "Signed in as", "default": "Signed in as" },
+    { "type": "text", "id": "error_title", "label": "No connection: title", "default": "We couldn’t check this account" },
+    { "type": "text", "id": "error_text", "label": "No connection: text", "default": "The kiosk system didn’t answer. Check the internet connection and try again." },
+    { "type": "text", "id": "retry", "label": "Try again button", "default": "Try again" },
+    { "type": "text", "id": "logout", "label": "Sign out button", "default": "Log out" }
+  ],
+  "enabled_on": { "templates": ["page"] },
+  "presets": [{ "name": "Kiosk: login" }]
+}
+{% endschema %}

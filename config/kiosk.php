@@ -50,6 +50,12 @@ return [
 
     'currency' => 'EGP',
 
+    /*
+    | The branches' local time: "today" on the kitchen board is this zone's day.
+    */
+
+    'timezone' => env('KIOSK_TIMEZONE', 'Africa/Cairo'),
+
     'vat_rate' => (float) env('KIOSK_VAT_RATE', 0),
 
     'limits' => [
@@ -59,6 +65,18 @@ return [
     ],
 
     'order_tags' => ['kiosk'],
+
+    /*
+    | Discounts. Shopify prices the cart (coupons, automatic and app discounts) through
+    | the Storefront API; country is the buyer country used for that cart.
+    | failed_tries_per_minute: wrong or unusable coupon codes one kiosk may try per
+    | minute before it has to wait (stops guessing codes).
+    */
+
+    'discounts' => [
+        'country' => env('KIOSK_COUNTRY', 'EG'),
+        'failed_tries_per_minute' => (int) env('KIOSK_COUPON_TRIES_PER_MINUTE', 10),
+    ],
 
     /*
     | What the customer is told on the success page, the receipt and the SMS.

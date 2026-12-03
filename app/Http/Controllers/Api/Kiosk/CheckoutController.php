@@ -9,6 +9,7 @@ use App\Http\Resources\KioskCheckoutResource;
 use App\Models\KioskCheckout;
 use App\Services\Checkout\CardPayment;
 use App\Services\Checkout\PlaceCheckout;
+use App\Support\BuyerIp;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ class CheckoutController extends Controller
             [$checkout, $created] = $placeCheckout->handle(
                 VerifyShopifyAppProxy::kiosk($request),
                 $request->validated(),
+                BuyerIp::of($request),
             );
         } catch (LockTimeoutException) {
             return response()->json([

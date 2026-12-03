@@ -40,6 +40,9 @@ return [
         // Optional: a long-lived offline Admin token (from a one-time OAuth install).
         // When empty, a 24h token is requested with the client credentials grant.
         'admin_access_token' => env('SHOPIFY_ADMIN_ACCESS_TOKEN'),
+        // Storefront API private token (Headless channel or the app's storefront access).
+        // Used server-side only, to let Shopify price the cart with discounts. Never in the theme.
+        'storefront_private_token' => env('SHOPIFY_STOREFRONT_PRIVATE_TOKEN'),
     ],
 
     /*

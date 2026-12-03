@@ -1,0 +1,399 @@
+/* ==========================================================================
+   Kiosk staff screens — cashier (kiosk-cashier) and kitchen (kiosk-order-management).
+   Uses the colour variables of kiosk-checkout.css. Every class starts with "kiosk-".
+   ========================================================================== */
+
+.kiosk-staff {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--kiosk-page-bg);
+  color: var(--kiosk-ink);
+  position: relative;
+  font-size: 16px;
+}
+
+/* ---------- Top bar ---------- */
+.kiosk-staff__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 28px;
+  background: var(--kiosk-brown);
+  color: #FFFFFF;
+}
+.kiosk-staff__bar-title,
+.kiosk-staff__bar-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.kiosk-staff__title { font-size: 26px; font-weight: 700; }
+.kiosk-staff__branch,
+.kiosk-staff__count { font-size: 17px; color: var(--kiosk-beige); }
+.kiosk-staff__sound {
+  display: inline-flex; align-items: center;
+  min-height: 46px; padding: 0 18px;
+  border-radius: 999px; border: 2px solid var(--kiosk-beige);
+  background: transparent; color: #FFFFFF;
+  font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.kiosk-staff__sound > span { display: inline-flex; align-items: center; gap: 8px; }
+.kiosk-staff__sound-off,
+.kiosk-staff__sound.is-off .kiosk-staff__sound-on { display: none !important; }
+.kiosk-staff__sound.is-off .kiosk-staff__sound-off { display: inline-flex !important; }
+.kiosk-staff__sound:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+.kiosk-staff__bar .kiosk-icon { display: block; flex-shrink: 0; width: auto; height: auto; }
+.kiosk-staff__logout {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 46px; padding: 0 18px;
+  border-radius: 999px; border: 2px solid rgba(255, 255, 255, .35);
+  background: transparent; color: #FFFFFF !important; text-decoration: none !important;
+  font-size: 16px; font-weight: 600;
+}
+.kiosk-staff__logout:hover { border-color: #FFFFFF; }
+.kiosk-staff__logout:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+
+/* ---------- Toast ---------- */
+.kiosk-staff__toast {
+  position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
+  z-index: 30;
+  display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 14px 24px;
+  border-radius: 14px;
+  background: var(--kiosk-ink); color: #FFFFFF;
+  font-size: 18px; font-weight: 600;
+  box-shadow: 0 10px 28px rgba(59, 42, 27, .3);
+}
+.kiosk-staff__toast[hidden] { display: none; }
+
+/* ---------- Start screen ---------- */
+.kiosk-staff__start {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  background: rgba(59, 42, 27, .55);
+}
+.kiosk-staff__start[hidden] { display: none; }
+.kiosk-staff__start-card {
+  width: min(520px, 100%);
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  padding: 40px 32px;
+  border-radius: var(--kiosk-radius);
+  background: var(--kiosk-surface);
+  text-align: center;
+}
+
+/* ---------- Cashier ---------- */
+.kiosk-staff__main { flex: 1; padding: 28px; display: flex; flex-direction: column; gap: 18px; }
+.kiosk-staff__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.kiosk-staff__heading { margin: 0; font-size: 30px; font-weight: 700; color: var(--kiosk-ink-strong); }
+.kiosk-staff__hint { font-size: 16px; color: var(--kiosk-ink-soft); }
+.kiosk-staff__loading { display: flex; justify-content: center; padding: 60px 0; }
+.kiosk-staff__loading[hidden] { display: none; }
+.kiosk-staff__empty {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 80px 0; font-size: 22px; color: var(--kiosk-ink-soft);
+}
+.kiosk-staff__empty[hidden] { display: none; }
+.kiosk-staff__empty .kiosk-icon { color: var(--kiosk-brown); }
+
+.kiosk-cashier__list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+  gap: 20px; align-items: start;
+}
+
+/* ---------- Order card (both screens) ---------- */
+.kiosk-order {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 20px 22px;
+  border: 2px solid var(--kiosk-line);
+  border-radius: var(--kiosk-radius);
+  background: var(--kiosk-surface);
+  transition: opacity .15s, box-shadow .15s, border-color .15s;
+}
+.kiosk-order.is-new { border-color: var(--kiosk-brown); box-shadow: 0 0 0 3px rgba(181, 116, 58, .25); }
+.kiosk-order.is-busy { opacity: .6; }
+.kiosk-order__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.kiosk-order__id,
+.kiosk-order__customer,
+.kiosk-order__section { display: flex; flex-direction: column; gap: 3px; }
+.kiosk-order__customer--end { align-items: flex-end; text-align: right; }
+.kiosk-order__number { font-size: 26px; font-weight: 700; color: var(--kiosk-ink-strong); }
+.kiosk-order__meta { font-size: 15px; color: var(--kiosk-ink-soft); }
+.kiosk-order__customer-name { font-size: 18px; font-weight: 700; }
+.kiosk-order__customer-phone { font-size: 15px; color: var(--kiosk-ink-soft); direction: ltr; }
+.kiosk-order__label { font-size: 13px; font-weight: 700; letter-spacing: .5px; color: var(--kiosk-ink-soft); }
+
+.kiosk-order__lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.kiosk-order--cashier .kiosk-order__lines { padding: 14px 0; border-top: 2px solid var(--kiosk-page-bg); border-bottom: 2px solid var(--kiosk-page-bg); }
+.kiosk-order__line { display: flex; justify-content: space-between; gap: 14px; }
+.kiosk-order__line-main { display: flex; flex-direction: column; gap: 2px; }
+.kiosk-order__line-title { font-size: 18px; font-weight: 600; }
+.kiosk-order__line-variant { font-size: 15px; color: var(--kiosk-ink-soft); }
+.kiosk-order__line-note { font-size: 15px; font-style: italic; color: #8A4B12; }
+.kiosk-order__line-price { font-size: 17px; white-space: nowrap; }
+.kiosk-order__was { font-size: 14px; color: var(--kiosk-ink-soft); }
+.kiosk-order__discount { display: flex; justify-content: space-between; gap: 12px; font-size: 17px; font-weight: 700; color: var(--kiosk-success, #2F7D4A); }
+
+.kiosk-order__total { display: flex; align-items: center; justify-content: space-between; font-size: 18px; color: var(--kiosk-ink-soft); }
+.kiosk-order__total strong { font-size: 30px; color: var(--kiosk-ink-strong); }
+.kiosk-order__error { margin: 0; }
+.kiosk-order__error[hidden] { display: none; }
+
+.kiosk-order__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.kiosk-order__actions[hidden], .kiosk-order__confirm[hidden] { display: none; }
+.kiosk-order__button { min-height: 60px; padding: 12px 16px; font-size: 19px; border-radius: 14px; }
+.kiosk-order__button--success { background: var(--kiosk-success); color: #FFFFFF; }
+.kiosk-order__button--danger { background: var(--kiosk-danger); color: #FFFFFF; }
+.kiosk-order__button--danger-outline { background: var(--kiosk-surface); color: var(--kiosk-danger); border-color: var(--kiosk-danger); }
+.kiosk-order__confirm {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 14px 16px; border-radius: var(--kiosk-radius-sm);
+  background: var(--kiosk-danger-bg); color: var(--kiosk-danger);
+  font-size: 17px; font-weight: 600;
+}
+.kiosk-order__confirm-actions { display: flex; gap: 10px; }
+.kiosk-order__confirm .kiosk-order__button { min-height: 50px; font-size: 16px; }
+
+/* ---------- Kitchen board ---------- */
+.kiosk-board__tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 28px 6px; }
+.kiosk-board__filter {
+  display: flex; align-items: center; overflow: hidden;
+  border: 2px solid var(--kiosk-brown-soft); border-radius: 12px; background: var(--kiosk-surface);
+}
+.kiosk-board__filter-label { padding: 10px 14px; background: var(--kiosk-beige); color: var(--kiosk-ink-strong); font-weight: 600; }
+.kiosk-board__select { border: 0; padding: 10px 14px; font: inherit; color: var(--kiosk-ink); background: var(--kiosk-surface); }
+.kiosk-board__sort {
+  min-height: 46px; padding: 0 16px;
+  border: 2px solid var(--kiosk-brown-soft); border-radius: 12px;
+  background: var(--kiosk-surface); color: var(--kiosk-ink);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.kiosk-board__help { margin-left: auto; font-size: 15px; color: var(--kiosk-ink-soft); }
+.kiosk-board__error { margin: 8px 28px 0; }
+.kiosk-board__error[hidden] { display: none; }
+
+.kiosk-board {
+  flex: 1; min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--kiosk-board-columns, 4), minmax(0, 1fr));
+  gap: 16px;
+  padding: 12px 28px 24px;
+}
+.kiosk-board__column {
+  display: flex; flex-direction: column; min-height: 0;
+  max-height: calc(100vh - 180px);
+  border-radius: 16px;
+  background: #EAD9C6;
+  transition: box-shadow .15s, background-color .15s;
+}
+.kiosk-board__column.is-drop-target { background: #E0C7AA; box-shadow: inset 0 0 0 3px var(--kiosk-brown); }
+.kiosk-board__column-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
+.kiosk-board__column-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--kiosk-ink-strong); }
+.kiosk-board__column-count {
+  min-width: 32px; padding: 4px 10px; border-radius: 999px;
+  background: var(--kiosk-surface); text-align: center;
+  font-size: 15px; font-weight: 700; color: var(--kiosk-ink-strong);
+}
+.kiosk-board__cards { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 0 12px 12px; }
+.kiosk-board__empty {
+  margin: 0; padding: 24px 8px; text-align: center;
+  border: 2px dashed var(--kiosk-brown-soft); border-radius: var(--kiosk-radius-sm);
+  font-size: 15px; color: var(--kiosk-ink-soft);
+}
+
+.kiosk-order--kitchen {
+  gap: 10px; padding: 14px 16px; border-radius: var(--kiosk-radius-sm); border-color: var(--kiosk-surface);
+  box-shadow: 0 2px 6px rgba(59, 42, 27, .08);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.kiosk-order--kitchen[data-draggable="true"] { cursor: grab; }
+.kiosk-order--kitchen .kiosk-order__number { font-size: 22px; }
+.kiosk-order--kitchen .kiosk-order__section { border-top: 1px solid var(--kiosk-line); padding-top: 8px; gap: 6px; }
+.kiosk-order--kitchen.is-new { border-color: var(--kiosk-brown); }
+.kiosk-order--kitchen.is-pressing { transform: scale(.98); box-shadow: 0 0 0 3px rgba(181, 116, 58, .35); }
+.kiosk-order--kitchen.is-dragging { opacity: .35; }
+.kiosk-order--kitchen.is-done { opacity: .6; }
+.kiosk-order--kitchen.is-done .kiosk-order__number,
+.kiosk-order--kitchen.is-done .kiosk-order__line-main { text-decoration: line-through; }
+.kiosk-order--ghost {
+  position: fixed; top: 0; left: 0; z-index: 50;
+  pointer-events: none; opacity: .95;
+  box-shadow: 0 18px 40px rgba(59, 42, 27, .35);
+}
+
+.kiosk-order__next {
+  flex-shrink: 0; min-height: 44px; padding: 0 16px;
+  border: 2px solid var(--kiosk-primary); border-radius: 10px;
+  background: var(--kiosk-surface); color: var(--kiosk-primary);
+  font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+}
+.kiosk-order__next:hover { background: var(--kiosk-primary); color: #FFFFFF; }
+.kiosk-order__done { font-size: 14px; font-weight: 700; color: var(--kiosk-success); white-space: nowrap; }
+.kiosk-order__bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kiosk-order__date { padding: 4px 10px; border-radius: 8px; background: var(--kiosk-beige); font-size: 13px; font-weight: 700; color: var(--kiosk-ink-strong); }
+.kiosk-order__back {
+  min-height: 44px; padding: 0 6px; border: 0; background: transparent;
+  color: var(--kiosk-primary); font: inherit; font-size: 15px; font-weight: 600;
+  text-decoration: underline; cursor: pointer;
+}
+.kiosk-order__next:disabled, .kiosk-order__back:disabled { opacity: .5; cursor: default; }
+.kiosk-order__next:focus-visible, .kiosk-order__back:focus-visible,
+.kiosk-board__sort:focus-visible, .kiosk-board__select:focus-visible { outline: 3px solid var(--kiosk-ink); outline-offset: 2px; }
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 1100px) {
+  .kiosk-board { grid-template-columns: repeat(var(--kiosk-board-columns, 4), minmax(260px, 1fr)); overflow-x: auto; }
+}
+@media (max-width: 640px) {
+  .kiosk-staff__bar, .kiosk-staff__main, .kiosk-board__tools { padding-left: 16px; padding-right: 16px; }
+  .kiosk-board { padding: 12px 16px 24px; }
+  .kiosk-board__help { margin-left: 0; }
+  .kiosk-order__actions { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kiosk-order, .kiosk-board__column { transition: none; }
+}
+
+/* ---------- Login page (kiosk-login) ---------- */
+.kiosk-login {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; padding: 32px 20px; box-sizing: border-box;
+  background: var(--kiosk-page-bg); color: var(--kiosk-ink);
+}
+.kiosk-login__card {
+  width: 100%; max-width: 560px; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; gap: 22px;
+  padding: 48px 40px;
+  background: #FFFFFF;
+  border: 2px solid var(--kiosk-line);
+  border-radius: var(--kiosk-radius);
+  box-shadow: 0 18px 48px rgba(59, 42, 27, .12);
+  text-align: center;
+}
+.kiosk-login__logo { display: block; width: 100%; height: auto; }
+.kiosk-login__mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 96px; height: 96px; border-radius: 50%;
+  background: var(--kiosk-beige); border: 3px solid var(--kiosk-line); color: var(--kiosk-brown);
+}
+.kiosk-login__state { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.kiosk-login__state[hidden] { display: none; }
+.kiosk-login__title { margin: 0; font-size: 36px; line-height: 1.15; color: var(--kiosk-ink); }
+.kiosk-login__text { margin: 0; font-size: 19px; line-height: 1.5; color: var(--kiosk-ink-soft); }
+.kiosk-login__who { margin: 0; font-size: 16px; color: var(--kiosk-ink-soft); overflow-wrap: anywhere; }
+.kiosk-login__button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; text-decoration: none; }
+.kiosk-login__link { font-size: 18px; font-weight: 600; color: var(--kiosk-brown); }
+.kiosk-login .kiosk-dialog__icon--error { width: 96px; height: 96px; }
+@media (max-width: 600px) {
+  .kiosk-login__card { padding: 32px 22px; }
+  .kiosk-login__title { font-size: 28px; }
+}
+
+/* ---------- Cashier receipt: off screen, printed after "Paid order" ---------- */
+.kiosk-cashier__receipt { position: fixed; left: -10000px; top: 0; }
+@media print {
+  .kiosk-cashier__receipt { position: static; }
+}
+.kiosk-receipt__status { padding: 4px 0; border: 2px solid #000000; font-size: 16px; font-weight: 700; letter-spacing: 1px; text-align: center; }
+
+/* ---- Status badges (cashier, kitchen, history) ---- */
+.kiosk-badge { display: inline-flex; align-items: center; align-self: flex-start; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+.kiosk-badge--pending { background: #FDEBD3; color: #7A3E0A; }
+.kiosk-badge--cashier { background: #E3F1E5; color: #1F5A2B; }
+.kiosk-badge--visa { background: #E3ECF8; color: #1F4E89; }
+.kiosk-badge--cancelled { background: #FDECEA; color: #8A1C12; }
+.kiosk-badge--refunded { background: #F3E8FF; color: #5B2A86; }
+
+/* ---- Cashier: orders the kitchen sent back ---- */
+.kiosk-order__number-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kiosk-order.is-returned { border-color: var(--kiosk-danger); }
+.kiosk-order__returned { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 10px; background: #FDECEA; color: #8A1C12; font-size: 15px; font-weight: 600; }
+
+/* ---- Kitchen: send to cashier ---- */
+.kiosk-order--kitchen .kiosk-order__top { flex-wrap: wrap; }
+.kiosk-order__top-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-left: auto; }
+.kiosk-order__send {
+  padding: 8px 12px; border: 2px solid var(--kiosk-danger); border-radius: 10px;
+  background: var(--kiosk-surface); color: var(--kiosk-danger); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.kiosk-order__send:hover { background: var(--kiosk-danger); color: #FFFFFF; }
+.kiosk-order__send:disabled { opacity: .5; cursor: default; }
+.kiosk-order__send:focus-visible { outline: 3px solid var(--kiosk-ink); outline-offset: 2px; }
+.kiosk-order__send-confirm {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px;
+  background: #FDECEA; color: #8A1C12; font-size: 15px; font-weight: 600;
+}
+.kiosk-order__send-confirm .kiosk-order__confirm-actions > * { flex: 1; }
+.kiosk-order__send-confirm .kiosk-order__button { min-height: 46px; padding: 8px 10px; font-size: 15px; white-space: nowrap; }
+
+/* ---- Top bar link (History / Back to orders) ---- */
+.kiosk-staff__link {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px;
+  background: #FFF4E6; color: var(--kiosk-ink-strong); font-size: 16px; font-weight: 700; text-decoration: none;
+}
+.kiosk-staff__link:hover { background: #FFFFFF; }
+.kiosk-staff__link:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+
+/* ---- Cashier history ---- */
+.kiosk-history__tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.kiosk-history__search {
+  flex: 1 1 320px; display: flex; align-items: center; gap: 10px; padding: 0 16px;
+  border: 2px solid var(--kiosk-line); border-radius: 14px; background: var(--kiosk-surface); color: var(--kiosk-ink-soft);
+}
+.kiosk-history__search:focus-within { border-color: var(--kiosk-brown); }
+.kiosk-history__search input { flex: 1; min-width: 0; min-height: 54px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 18px; color: var(--kiosk-ink); }
+.kiosk-history__ranges { display: inline-flex; padding: 4px; border-radius: 14px; background: var(--kiosk-beige); }
+.kiosk-history__ranges button {
+  min-height: 46px; padding: 8px 16px; border: 0; border-radius: 10px; background: transparent;
+  font: inherit; font-size: 16px; font-weight: 600; color: var(--kiosk-ink-strong); cursor: pointer;
+}
+.kiosk-history__ranges button[aria-pressed="true"] { background: var(--kiosk-surface); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.kiosk-history__ranges button:focus-visible { outline: 3px solid var(--kiosk-ink); outline-offset: 1px; }
+
+.kiosk-history__filters { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; transition: opacity .15s; }
+.kiosk-history__filters.is-ignored { opacity: .4; }
+.kiosk-history__group { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
+.kiosk-history__group legend { float: left; margin-right: 6px; font-size: 13px; font-weight: 700; letter-spacing: .5px; color: var(--kiosk-ink-soft); }
+.kiosk-history__check { position: relative; cursor: pointer; }
+.kiosk-history__check input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.kiosk-history__check span {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 2px solid var(--kiosk-line);
+  border-radius: 999px; background: var(--kiosk-surface); font-size: 15px; font-weight: 600; color: var(--kiosk-ink-soft);
+}
+.kiosk-history__check span::before { content: ''; width: 14px; height: 14px; border: 2px solid currentColor; border-radius: 4px; }
+.kiosk-history__check input:checked + span { border-color: var(--kiosk-brown); color: var(--kiosk-ink-strong); background: #FFF4E6; }
+.kiosk-history__check input:checked + span::before { background: var(--kiosk-brown); border-color: var(--kiosk-brown); box-shadow: inset 0 0 0 2px #FFF4E6; }
+.kiosk-history__check input:focus-visible + span { outline: 3px solid var(--kiosk-ink); outline-offset: 2px; }
+.kiosk-history__summary { margin-left: auto; font-size: 15px; color: var(--kiosk-ink-soft); }
+
+.kiosk-history__table { border-radius: 16px; background: var(--kiosk-surface); overflow: hidden; }
+.kiosk-history__row {
+  display: grid; grid-template-columns: 260px 150px minmax(0, 1fr) 220px 140px; gap: 16px; align-items: center;
+  padding: 14px 20px; border-top: 1px solid var(--kiosk-line);
+}
+.kiosk-history__row--head { border-top: 0; background: var(--kiosk-beige); font-size: 13px; font-weight: 700; letter-spacing: .5px; color: var(--kiosk-ink-strong); }
+.kiosk-history__cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.kiosk-history__order { flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kiosk-history__number { font-size: 20px; font-weight: 700; color: var(--kiosk-ink-strong); }
+.kiosk-history__when strong, .kiosk-history__customer strong { font-size: 16px; }
+.kiosk-history__when span, .kiosk-history__customer span { font-size: 14px; color: var(--kiosk-ink-soft); }
+.kiosk-history__customer span { direction: ltr; text-align: left; }
+.kiosk-history__items { font-size: 15px; color: var(--kiosk-ink); }
+.kiosk-history__total { text-align: right; font-size: 18px; font-weight: 700; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.kiosk-history__discount { font-size: 14px; font-weight: 600; color: var(--kiosk-success, #2F7D4A); }
+.kiosk-history__row--head .kiosk-history__total { font-size: inherit; }
+.kiosk-history__row.is-closed-off .kiosk-history__total { color: var(--kiosk-ink-soft); text-decoration: line-through; }
+.kiosk-history__empty { margin: 0; padding: 48px 20px; text-align: center; font-size: 18px; color: var(--kiosk-ink-soft); }
+
+@media (max-width: 1100px) {
+  .kiosk-history__row { grid-template-columns: 200px 120px minmax(0, 1fr) 120px; }
+  .kiosk-history__customer { display: none; }
+}
+@media (max-width: 700px) {
+  .kiosk-history__row { grid-template-columns: 1fr auto; }
+  .kiosk-history__row--head { display: none; }
+  .kiosk-history__when, .kiosk-history__items { grid-column: 1 / -1; }
+  .kiosk-history__summary { margin-left: 0; }
+}

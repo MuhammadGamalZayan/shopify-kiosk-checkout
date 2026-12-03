@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "history": {
+      "type": "kiosk-cashier-history",
+      "settings": {}
+    }
+  },
+  "order": ["history"]
+}

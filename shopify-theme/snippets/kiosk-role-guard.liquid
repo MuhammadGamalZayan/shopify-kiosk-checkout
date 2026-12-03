@@ -1,0 +1,173 @@
+{%- comment -%}
+  Sends every screen to the pages its account may use. Shopify does the sign-in; Laravel
+  only says what the signed-in customer is (GET {proxy}/session → role).
+
+    signed out → the login page (only the login page can be seen)
+    kiosk      → every page except the cashier, history, kitchen and login pages (those → home)
+    cashier    → the cashier page and its history page only
+    kitchen    → the kitchen page only
+    not registered in Laravel → the login page, which says so
+
+  Put it once in layout/theme.liquid, inside <head>, so pages are checked before they show:
+    {% render 'kiosk-role-guard' %}
+  Paths can be changed there:
+    {% render 'kiosk-role-guard', login: '/pages/login', cashier: '/pages/cashier', cashier_history: '/pages/cashier-history', kitchen: '/pages/kitchen', home: '/' %}
+  The kiosk sections render it too (through kiosk-login-guard), so those pages stay
+  guarded even without the theme.liquid line; it only runs once per page.
+
+  The answer is remembered in the browser tab for a few minutes, so pages don't wait for
+  Laravel each time. This only decides which page a screen shows: the real protection is in
+  Laravel, which refuses any request from an account without the right role.
+  Skipped inside the theme editor and on Shopify's own account / captcha / password pages.
+{%- endcomment -%}
+{%- unless request.design_mode -%}
+  {%- liquid
+    assign guard_login = login | default: '/pages/login'
+    assign guard_cashier = cashier | default: '/pages/cashier'
+    assign guard_cashier_history = cashier_history | default: '/pages/cashier-history'
+    assign guard_kitchen = kitchen | default: '/pages/kitchen'
+    assign guard_home = home | default: '/'
+    assign guard_proxy = proxy | default: '/apps/kiosk'
+  -%}
+  <style>html.kiosk-guard-wait body { visibility: hidden !important; }</style>
+  <script>
+    (function () {
+      if (window.__kioskRoleGuard) return;
+      window.__kioskRoleGuard = true;
+
+      var config = {
+        customer: {{ customer.id | json }},
+        pageType: {{ request.page_type | json }},
+        login: {{ guard_login | json }},
+        cashier: {{ guard_cashier | json }},
+        cashierHistory: {{ guard_cashier_history | json }},
+        kitchen: {{ guard_kitchen | json }},
+        home: {{ guard_home | json }},
+        proxy: {{ guard_proxy | json }}
+      };
+      var CACHE_PREFIX = 'kiosk-role:';
+      var CACHE_MS = 10 * 60 * 1000;
+      var root = document.documentElement;
+
+      function clean(path) {
+        var value = String(path || '/').split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase();
+        return value || '/';
+      }
+      // The real address bar path: on a 404 page Shopify's request.path isn't the URL asked for.
+      var here = clean(window.location.pathname);
+      var onLogin = here === clean(config.login);
+
+      // Shopify's own pages (account, captcha, store password) are never touched.
+      if (/^(customers\/|captcha|password)/.test(config.pageType || '')) return;
+
+      function storage() {
+        try { return window.sessionStorage; } catch (error) { return null; }
+      }
+      function forgetRoles() {
+        var store = storage();
+        if (!store) return;
+        for (var i = store.length - 1; i >= 0; i--) {
+          var key = store.key(i);
+          if (key && key.indexOf(CACHE_PREFIX) === 0) store.removeItem(key);
+        }
+      }
+      function cachedRole() {
+        var store = storage();
+        if (!store) return null;
+        try {
+          var saved = JSON.parse(store.getItem(CACHE_PREFIX + config.customer) || 'null');
+          return saved && Date.now() - saved.at < CACHE_MS ? saved.role : null;
+        } catch (error) {
+          return null;
+        }
+      }
+      function rememberRole(role) {
+        var store = storage();
+        if (store) store.setItem(CACHE_PREFIX + config.customer, JSON.stringify({ role: role, at: Date.now() }));
+      }
+
+      function reveal() {
+        root.classList.remove('kiosk-guard-wait');
+      }
+      /** Tells the login page what happened: { signedIn, role } (role: kiosk|cashier|kitchen|none|error). */
+      function announce(state) {
+        window.KioskRole = state;
+        document.dispatchEvent(new CustomEvent('kiosk:role', { detail: state }));
+      }
+      /**
+       * Redirects, unless that would loop: the same page, or more than 4 redirects in
+       * 15 seconds (e.g. the login page doesn't exist yet) → stop and show the page.
+       */
+      function go(path) {
+        if (clean(path) === here) return reveal();
+        var store = storage();
+        if (store) {
+          var now = Date.now();
+          var hops = [];
+          try { hops = JSON.parse(store.getItem('kiosk-guard-hops') || '[]'); } catch (error) { hops = []; }
+          hops = hops.filter(function (time) { return now - time < 15000; });
+          if (hops.length >= 4) {
+            if (window.console) console.warn('[kiosk] redirect loop stopped; does ' + path + ' exist?');
+            return reveal();
+          }
+          hops.push(now);
+          store.setItem('kiosk-guard-hops', JSON.stringify(hops));
+        }
+        window.location.replace(path);
+      }
+
+      // Signing out: forget the remembered role straight away.
+      document.addEventListener('click', function (event) {
+        if (event.target.closest && event.target.closest('[data-kiosk-logout]')) forgetRoles();
+      }, true);
+
+      if (config.customer === null) {
+        forgetRoles();
+        if (onLogin) {
+          announce({ signedIn: false, role: null });
+          return;
+        }
+        root.classList.add('kiosk-guard-wait');
+        return go(config.login);
+      }
+
+      function route(role) {
+        announce({ signedIn: true, role: role });
+        if (role === 'kiosk') {
+          var staffOnly = [clean(config.cashier), clean(config.cashierHistory), clean(config.kitchen), clean(config.login)];
+          return staffOnly.indexOf(here) === -1 ? reveal() : go(config.home);
+        }
+        // The cashier's pages: the orders and their history.
+        if (role === 'cashier') return here === clean(config.cashierHistory) ? reveal() : go(config.cashier);
+        if (role === 'kitchen') return go(config.kitchen);
+        if (role === 'none') return go(config.login);
+        // Laravel unreachable: show the page; its own requests are still checked by Laravel.
+        reveal();
+      }
+
+      root.classList.add('kiosk-guard-wait');
+      // Never leave a screen blank if something hangs.
+      setTimeout(reveal, 8000);
+
+      var known = cachedRole();
+      if (known) return route(known);
+
+      var proxy = '/' + String(config.proxy).replace(/^\/+|\/+$/g, '');
+      fetch(proxy + '/session', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (response) {
+          // 403 = signed in, but not an account Laravel knows. 401 is a signature problem (App Proxy set-up).
+          if (response.status === 403) return 'none';
+          if (!response.ok) return 'error';
+          return response.json().then(function (body) {
+            var role = body && body.data && body.data.role;
+            return role === 'kiosk' || role === 'cashier' || role === 'kitchen' ? role : 'error';
+          });
+        })
+        .catch(function () { return 'error'; })
+        .then(function (role) {
+          if (role !== 'error') rememberRole(role);
+          route(role);
+        });
+    })();
+  </script>
+{%- endunless -%}

@@ -4,13 +4,15 @@ namespace App\Http\Requests;
 
 use App\Enums\PaymentMethod;
 use App\Http\Middleware\VerifyShopifyAppProxy;
+use App\Support\CouponCode;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
  * The only data the kiosk page sends. Prices are not accepted at all; the
- * expected total is just compared with Shopify's real total.
+ * expected total is just compared with Shopify's real total (after discounts), and
+ * the coupon is only a code: Shopify decides what it is worth.
  */
 class StoreKioskCheckoutRequest extends FormRequest
 {
@@ -24,10 +26,13 @@ class StoreKioskCheckoutRequest extends FormRequest
     {
         $customer = (array) $this->input('customer', []);
 
-        $this->merge(['customer' => [
-            'name' => $this->cleanName($customer['name'] ?? null),
-            'phone' => $this->cleanPhone($customer['phone'] ?? null),
-        ]]);
+        $this->merge([
+            'customer' => [
+                'name' => $this->cleanName($customer['name'] ?? null),
+                'phone' => $this->cleanPhone($customer['phone'] ?? null),
+            ],
+            'discount_code' => CouponCode::normalize($this->input('discount_code')),
+        ]);
     }
 
     /**
@@ -52,6 +57,7 @@ class StoreKioskCheckoutRequest extends FormRequest
             'lines.*.note' => ['nullable', 'string', 'max:200'],
             'expected_total' => ['required', 'integer', 'min:0'],
             'currency' => ['required', 'string', Rule::in([config('kiosk.currency')])],
+            'discount_code' => ['nullable', 'string', 'max:64'],
         ];
     }
 

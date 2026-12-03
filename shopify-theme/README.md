@@ -8,10 +8,11 @@ API contract: [`../docs/kiosk-checkout-api.md`](../docs/kiosk-checkout-api.md).
 
 | File | Purpose |
 | --- | --- |
-| `templates/page.kiosk-checkout.json` | Page template: banner → items → total → customer → payment |
+| `templates/page.kiosk-checkout.json` | Page template: banner → items → coupon → total → customer → payment |
 | `sections/kiosk-checkout-banner.liquid` | "Back to the menu" button, title, subtitle, colours |
 | `sections/kiosk-checkout-cart.liquid` | Order lines: quantity −/+, remove, note per item |
-| `sections/kiosk-checkout-summary.liquid` | Order total card |
+| `sections/kiosk-checkout-coupon.liquid` | Coupon box: type the code or scan its barcode / QR; Apply, Remove coupon |
+| `sections/kiosk-checkout-summary.liquid` | Order total card (subtotal and each discount when there are any) |
 | `sections/kiosk-checkout-customer.liquid` | Name + Egyptian mobile number |
 | `sections/kiosk-checkout-payment.liquid` | Payment method blocks, sticky "Place order" bar, Laravel URL |
 | `snippets/kiosk-cart-line.liquid` | One order line (+ its variants as JSON for "Change") |
@@ -19,7 +20,8 @@ API contract: [`../docs/kiosk-checkout-api.md`](../docs/kiosk-checkout-api.md).
 | `snippets/kiosk-payment-dialogs.liquid` | Processing / card machine / error dialogs |
 | `snippets/kiosk-icon.liquid` | Inline icons |
 | `snippets/kiosk-floating-cart.liquid` | Floating cart button on every page except `/pages/checkouts` and `/pages/order-success`; opens the Glozin cart drawer. Add `{% render 'kiosk-floating-cart' %}` before `</body>` in `layout/theme.liquid` |
-| `snippets/kiosk-login-guard.liquid` | Not signed in → Shopify customer login, then back to this page |
+| `snippets/kiosk-login-guard.liquid` | Rendered by every kiosk section; renders `kiosk-role-guard` |
+| `snippets/kiosk-role-guard.liquid` | Sends each account to its pages (see "Login and screens per account") |
 | `templates/page.kiosk-order-success.json` + `sections/kiosk-order-success.liquid` | Order placed: number, items, total, instruction, print, back to the menu |
 | `sections/kiosk-account-guard.liquid` + `templates/customers/register.json` | No customer registration |
 | `assets/kiosk-checkout.css` | Styles (colours at the top as CSS variables) |
@@ -41,10 +43,43 @@ added again (they are limited to page templates).
 Orders go through the **kiosk app's App Proxy** (set up in the Laravel step): Shopify signs
 each request and adds the signed-in customer's id, and Laravel only accepts customers
 registered as kiosks. The kiosk must be signed in with its customer account: anyone who opens the page signed
-out is sent to the Shopify customer login and back (not inside the theme editor). No key or secret is stored in the theme.
+out is sent to the login page (not inside the theme editor). No key or secret is stored in the theme.
 
 Until the app and Laravel are running, the page works (cart, validation, change flavour)
 but "Place order" shows an error.
+
+## Coupons and discounts
+
+Shopify decides every discount: the page only sends the cart and the code to Laravel
+(`POST /apps/kiosk/checkouts/quote`), which asks Shopify through a Storefront API cart.
+Discount codes (amount, percentage, Buy X get Y), automatic discounts and discount apps
+(Kite free gift, EGO tiers) all apply, as on the online store. Free-shipping codes and gift
+cards don't.
+
+- Each line shows its price after discounts (old price struck out, "FREE" for a free gift)
+  and which discount it got; the total card lists the subtotal and each discount; the
+  sticky bar shows "You save …".
+- One coupon per order: a new code replaces it, **Remove coupon** takes it off. A code that
+  can't be used stays out with Shopify's reason ("expired", "doesn't apply to these items"…);
+  the order can still be placed without it.
+- The coupon survives a page reload, not a new order.
+- The success page, the receipts, the SMS, the cashier card and the history show the
+  discount; the kitchen screen doesn't show prices.
+
+**USB scanner (Zebra DS22 or any keyboard-mode scanner).** The scanner must type the code
+and then **Enter** (its default "keyboard" mode, suffix Enter). The page catches a scan
+wherever the focus is (keys under 60 ms apart, at least 4, then Enter), puts back whatever
+it typed into another field and applies the code. A QR with a shop link
+`https://…/discount/CODE` works too. Untick **Read codes from a USB scanner** in the
+section to turn this off.
+
+**Laravel setup (once):**
+
+1. A **Storefront API private token**: install the *Headless* sales channel → create a
+   storefront → *Storefront API* → copy the **private access token**. Put it only in the
+   server `.env` as `SHOPIFY_STOREFRONT_PRIVATE_TOKEN` (never in the theme).
+2. Add the **`read_discounts`** scope to the kiosk app (usage limits), then reinstall/approve.
+3. Discounts that use an app (Kite, EGO) must be active for the Online Store channel.
 
 ## Menu page (collections + pick several)
 
@@ -65,6 +100,85 @@ tapped / scrolled and stay in memory; a product's options load only when it is t
 ticks several variants (sold-out ones are struck out and can't be ticked), sets each quantity
 and adds them all with one `/cart/add.js` request; if stock is short Shopify refuses the whole
 request and the pop-up shows why. The floating cart updates itself.
+
+## Login and screens per account
+
+Files: `sections/kiosk-login.liquid` + `templates/page.kiosk-login.json`,
+`snippets/kiosk-role-guard.liquid` (styles in `kiosk-staff.css`).
+
+Shopify does the sign-in (works with new customer accounts); Laravel only says what the
+signed-in customer is (`/apps/kiosk/session` → `role`). No user or password is stored in Laravel.
+
+| Account | Can open | Anything else |
+| --- | --- | --- |
+| signed out | the login page | → login page |
+| kiosk | every page except cashier, history, kitchen and login | → home |
+| cashier | the cashier page and its history page | → cashier page |
+| kitchen | the kitchen page | → kitchen page |
+| not registered in Laravel | the login page ("This account isn’t set up" + Log out) | → login page |
+
+1. Pages → Add page "Login", handle **login**, template **kiosk-login**. The cashier page must
+   have the handle **cashier**, its history page **cashier-history** and the kitchen page
+   **kitchen** (or change the paths below).
+2. In `layout/theme.liquid`, inside `<head>`, add one line (the only change to a Glozin file
+   besides the floating cart):
+   `{% render 'kiosk-role-guard' %}`
+   Other paths: `{% render 'kiosk-role-guard', login: '/pages/login', cashier: '/pages/cashier', cashier_history: '/pages/cashier-history', kitchen: '/pages/kitchen', home: '/' %}`.
+   Without this line only the kiosk pages (menu, checkout, cashier, kitchen, success) are guarded.
+3. The cashier and kitchen top bars have **Log out**: it signs out on Shopify and the guard
+   brings the screen back to the login page. The kiosk has no Log out button.
+
+The answer is remembered in the browser tab for 10 minutes, so pages don't wait for Laravel
+each time (a changed role applies after that, or after signing out and in). If Laravel can't
+be reached the page is shown; the guard only picks the page, Laravel still refuses any
+request from an account without the right role.
+
+## Cashier and kitchen screens
+
+Files: `sections/kiosk-cashier.liquid` + `templates/page.kiosk-cashier.json`,
+`sections/kiosk-cashier-history.liquid` + `templates/page.kiosk-cashier-history.json`,
+`sections/kiosk-order-management.liquid` + `templates/page.kiosk-order-management.json`,
+`snippets/kiosk-staff-bar.liquid`, `snippets/kiosk-staff-start.liquid`,
+`snippets/kiosk-staff-full-screen.liquid`, `assets/kiosk-staff.js`, `assets/kiosk-staff.css`
+(also needs `kiosk-checkout.css`, `kiosk-icon` and `kiosk-login-guard`).
+
+1. Upload the files (snippets, assets, sections, then templates).
+2. Pages → Add page "Cashier", handle **cashier**, template **kiosk-cashier**; Add page
+   "Cashier history", handle **cashier-history**, template **kiosk-cashier-history**; Add page
+   "Kitchen", handle **kitchen**, template **kiosk-order-management**.
+3. Each screen signs in with its own Shopify customer account, registered in Laravel with
+   the role `cashier` or `kitchen` and the same branch as the kiosks
+   (`php artisan kiosk:add <id> --role=kitchen --branch="..."`). Another account gets
+   "This screen needs the … account".
+4. Customize → the page → the section: columns In Progress / Ready on or off, bell, customer
+   details, refresh interval, all texts, and "Hide the theme's header and footer".
+
+On opening, the screen shows a **Start** button once: browsers only allow the bell after a
+tap (it also asks to show notifications). Then it checks for orders every few seconds.
+
+- **Cashier** — orders to settle, oldest first, with items and the total:
+  - a new cash order (badge **Pending**): **Paid order** takes the cash, sends it to the
+    kitchen and prints an 80 mm receipt marked **PAID AT CASHIER** (Customize → "Receipt";
+    same printer set-up as the success page below, `--kiosk-printing` for no dialog).
+    Shopify stays **Pending** until the kitchen completes the order.
+    **Cancel order** asks once more, then cancels it on Shopify (restocked).
+  - an order the kitchen sent back ("Sent back by the kitchen at …"): cash (badge **Paid at
+    cashier**) → **Cancel order** (cancelled + restocked; give the cash back) or **Return to
+    kitchen**; card (badge **Paid Visa**) → **Refund (cash)** (cancelled, refunded and
+    restocked on Shopify; the cashier pays the customer back from the drawer) or **Return to
+    kitchen**. Cancel and refund ask once more. Returned orders go back to **New** and ring again.
+  - **History** in the top bar opens the history page.
+- **Cashier history** (read only): the branch's closed orders — completed, cancelled and
+  refunded — with badges Paid at cashier / Paid Visa / Cancelled / Refunded (cash).
+  Date: Last 1h, Today, Yesterday, Last 30 days; Payment: Cash, Visa; Status: Completed,
+  Cancelled (refunded orders count as cancelled). Typing an **order number** finds it in any
+  date, payment or status of the branch; the filters are ignored while searching.
+- **Kitchen:** New → In Progress → Ready → Completed. The top button moves an order forward,
+  "Move to …" moves it back, and cards can be dragged between columns — with a mouse
+  straight away, on a touch screen **press and hold, then drag** (a normal swipe scrolls).
+  **Completed** marks a cash order paid on Shopify and fulfils every order; it can't be moved
+  back. Before that, **Send to cashier** (asks once more) takes the order off the board and
+  shows it at the cashier. A hidden column's orders show in the column before it.
 
 ## Success page and receipt printer
 

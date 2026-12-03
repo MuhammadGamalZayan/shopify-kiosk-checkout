@@ -25,6 +25,7 @@ it('lets a signed request from an active kiosk through', function () {
         ->assertOk()
         ->assertExactJson(['data' => [
             'kiosk' => $this->kiosk->name,
+            'role' => 'kiosk',
             'branch' => 'Downtown',
             'card_payments' => true,
         ]]);

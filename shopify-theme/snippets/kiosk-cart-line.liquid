@@ -57,6 +57,7 @@
       </div>
     {%- endif -%}
 
+    <p class="kiosk-line__deal" data-kiosk-line-deal hidden></p>
     {%- if show_notes -%}
       <label class="kiosk-line__note">
         <span>{{ notes_label }}</span>
@@ -84,8 +85,9 @@
     <button type="button" class="kiosk-stepper__button" data-kiosk-qty="1" aria-label="Increase quantity">+</button>
   </div>
 
-  <div class="kiosk-line__price">
-    <span class="kiosk-line__total">{{ item.final_line_price | money }}</span>
+  <div class="kiosk-line__price" data-kiosk-line-price>
+    <s class="kiosk-line__was" data-kiosk-line-was hidden></s>
+    <span class="kiosk-line__total" data-kiosk-line-total>{{ item.final_line_price | money }}</span>
     {%- if item.quantity > 1 -%}
       <span class="kiosk-line__unit">{{ item.final_price | money }} each</span>
     {%- endif -%}

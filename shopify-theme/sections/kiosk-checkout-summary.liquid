@@ -1,9 +1,11 @@
 {%- comment -%}
   Kiosk checkout: order total card. Re-rendered by kiosk-checkout.js when the cart changes.
-  The real amount is recalculated by Laravel from Shopify prices; this is display only.
+  The numbers come from Laravel, which asks Shopify (prices, coupon, automatic and app
+  discounts): subtotal, one line per discount, total. Display only.
 {%- endcomment -%}
 {%- render 'kiosk-login-guard' -%}
 {{ 'kiosk-checkout.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'kiosk-checkout.js' | asset_url }}" defer="defer"></script>
 
 <div
   class="kiosk-section kiosk-summary-section"
@@ -13,15 +15,24 @@
 >
   <div class="kiosk-container">
     {%- if cart.item_count > 0 -%}
-      <section class="kiosk-summary" aria-label="{{ section.settings.label | escape }}">
-        <div class="kiosk-summary__text">
-          <span class="kiosk-summary__label">{{ section.settings.label }}</span>
-          {%- if section.settings.tax_note != blank -%}
-            <span class="kiosk-summary__note">{{ section.settings.tax_note }}</span>
-          {%- endif -%}
+      <kiosk-summary class="kiosk-summary" role="region" aria-label="{{ section.settings.label | escape }}">
+        <div class="kiosk-summary__rows" data-kiosk-summary-rows hidden>
+          <div class="kiosk-summary__row">
+            <span>{{ section.settings.subtotal_label }}</span>
+            <span data-kiosk-summary-subtotal></span>
+          </div>
+          <div class="kiosk-summary__discounts" data-kiosk-summary-discounts></div>
         </div>
-        <span class="kiosk-summary__total" aria-live="polite">{{ cart.total_price | money }}</span>
-      </section>
+        <div class="kiosk-summary__main">
+          <div class="kiosk-summary__text">
+            <span class="kiosk-summary__label">{{ section.settings.label }}</span>
+            {%- if section.settings.tax_note != blank -%}
+              <span class="kiosk-summary__note">{{ section.settings.tax_note }}</span>
+            {%- endif -%}
+          </div>
+          <span class="kiosk-summary__total" data-kiosk-summary-total aria-live="polite">{{ cart.total_price | money }}</span>
+        </div>
+      </kiosk-summary>
     {%- endif -%}
   </div>
 </div>
@@ -34,6 +45,7 @@
   "settings": [
     { "type": "text", "id": "label", "label": "Label", "default": "Order total" },
     { "type": "text", "id": "tax_note", "label": "Note under the label", "default": "Prices include VAT" },
+    { "type": "text", "id": "subtotal_label", "label": "Subtotal (shown when there is a discount)", "default": "Subtotal" },
     { "type": "range", "id": "padding_top", "label": "Top spacing", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 },
     { "type": "range", "id": "padding_bottom", "label": "Bottom spacing", "min": 0, "max": 100, "step": 4, "unit": "px", "default": 16 }
   ],

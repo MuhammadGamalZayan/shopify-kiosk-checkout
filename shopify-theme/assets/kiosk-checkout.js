@@ -2,8 +2,14 @@
  * Kiosk checkout — the Shopify side.
  *
  * <kiosk-cart>              quantity / remove through Shopify's Cart API, re-renders sections
+ * <kiosk-coupon>            coupon typed or scanned (USB barcode / QR scanner), Remove coupon
+ * <kiosk-summary>           subtotal, one line per discount, total
  * <kiosk-customer-form>     name + Egyptian mobile number
  * <kiosk-checkout-payment>  payment method, "Place order", talks to Laravel (kiosk-api)
+ *
+ * Prices on the page come from Laravel (POST /checkouts/quote), which asks Shopify's own
+ * cart: prices, the coupon, automatic and app discounts. The page shows that and sends the
+ * same total back when placing the order; Laravel checks it again.
  *
  * Nothing is paid or created on Shopify from the browser. The page sends the cart to
  * the store's App Proxy (/apps/kiosk/...). Shopify forwards it to Laravel with an HMAC
@@ -34,6 +40,8 @@
   const store = {
     state: {
       cart: { itemCount: 0, totalCents: 0, totalText: '', busy: false },
+      // Laravel's prices. code: the coupon in use; message: why a coupon was refused.
+      pricing: { loading: false, quote: null, code: null, message: '', failed: false },
       customer: { name: '', phone: '', nameValid: false, phoneValid: false },
       method: null,
     },
@@ -46,6 +54,7 @@
     subscribe(listener) {
       this.listeners.add(listener);
       listener(this.state);
+      return () => this.listeners.delete(listener);
     },
   };
 
@@ -159,6 +168,154 @@
       }
     });
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Prices from Laravel (Shopify's prices and discounts)                */
+  /* ------------------------------------------------------------------ */
+
+  const COUPON_STORAGE_KEY = 'kiosk-coupon';
+  const COUPON_PROBLEMS = ['coupon_not_applicable', 'coupon_used_up', 'coupon_already_used', 'coupons_unavailable'];
+
+  /** "save10", " SAVE10 " or a scanned shop link ".../discount/SAVE10?redirect=/" → "SAVE10". Laravel re-checks. */
+  function normalizeCoupon(value) {
+    let code = String(value || '').trim();
+    const link = code.match(/\/discount\/([^/?#]+)/i);
+    if (link) {
+      try {
+        code = decodeURIComponent(link[1]);
+      } catch (error) {
+        code = link[1];
+      }
+    }
+    return code.replace(/[\u0000-\u001f\u007f]/g, '').trim().toUpperCase();
+  }
+
+  function proxyPath() {
+    const element = document.querySelector('kiosk-checkout-payment[data-proxy-path], kiosk-coupon[data-proxy-path]');
+    return `/${((element && element.dataset.proxyPath) || '/apps/kiosk').replace(/^\/+|\/+$/g, '')}`;
+  }
+
+  /** Same-origin call to Laravel through the App Proxy. Never throws. */
+  async function proxyRequest(method, path, body) {
+    try {
+      const response = await fetchWithTimeout(`${proxyPath()}${path}`, {
+        method,
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await response.json().catch(() => null);
+      return { ok: response.ok, status: response.status, data };
+    } catch (error) {
+      return { ok: false, status: 0, network: true, data: null };
+    }
+  }
+
+  /** The live cart's lines, as Laravel wants them. */
+  function cartLines(cart) {
+    return (cart.items || []).map((item) => ({
+      variant_id: item.variant_id,
+      quantity: item.quantity,
+      properties: item.properties || {},
+      note: (lineNotes.get(item.key) || '').trim() || null,
+    }));
+  }
+
+  const pricing = {
+    request: 0,
+    timer: null,
+
+    savedCode() {
+      try {
+        return window.sessionStorage.getItem(COUPON_STORAGE_KEY) || null;
+      } catch (error) {
+        return null;
+      }
+    },
+
+    /** The coupon survives a page reload (e.g. after "prices changed"), not a new order. */
+    remember(code) {
+      try {
+        if (code) window.sessionStorage.setItem(COUPON_STORAGE_KEY, code);
+        else window.sessionStorage.removeItem(COUPON_STORAGE_KEY);
+      } catch (error) {
+        // Private mode: the coupon is simply not kept across reloads.
+      }
+    },
+
+    /** Re-price soon (cart changed). Place order waits until the new prices are in. */
+    schedule(delay = 200) {
+      clearTimeout(this.timer);
+      store.update('pricing', { loading: true });
+      this.timer = setTimeout(() => this.refresh(), delay);
+    },
+
+    removeCoupon() {
+      this.remember(null);
+      store.update('pricing', { code: null, message: '' });
+      return this.refresh();
+    },
+
+    /**
+     * Asks Laravel for the prices, with the coupon in use or a new one to try.
+     * Resolves with { applied, message } for the coupon box.
+     */
+    async refresh({ tryCode = null } = {}) {
+      clearTimeout(this.timer);
+      const request = ++this.request;
+      const code = tryCode || store.state.pricing.code;
+      store.update('pricing', { loading: true });
+
+      let cart;
+      try {
+        cart = await cartRequest('cart.js');
+      } catch (error) {
+        if (request === this.request) store.update('pricing', { loading: false, failed: true });
+        return { applied: false, message: '' };
+      }
+      if (request !== this.request) return { stale: true };
+
+      if (!cart.items || cart.items.length === 0) {
+        store.update('pricing', { loading: false, quote: null, failed: false });
+        return { applied: false, message: '' };
+      }
+
+      const result = await proxyRequest('POST', '/checkouts/quote', { lines: cartLines(cart), discount_code: code || null });
+      if (request !== this.request) return { stale: true };
+
+      const body = result.data || {};
+
+      if (result.ok && body.data) {
+        const quote = body.data;
+        const coupon = quote.coupon;
+        const applied = Boolean(coupon && coupon.applied);
+        const newCode = applied ? coupon.code : tryCode ? store.state.pricing.code : null;
+        const message = coupon && !coupon.applied ? coupon.message || '' : '';
+
+        // A refused new code keeps the coupon already in use (re-priced with it next time).
+        this.remember(newCode);
+        store.update('pricing', { loading: false, failed: false, quote, code: newCode, message });
+        store.update('cart', { totalCents: quote.total.amount, totalText: quote.total.formatted });
+        if (tryCode && !applied && store.state.pricing.code) this.schedule(0);
+        return { applied, message };
+      }
+
+      // 429 (too many tries) or 409 (coupons off): the message is for the coupon box.
+      if (code && (result.status === 429 || COUPON_PROBLEMS.includes(body.code))) {
+        if (!tryCode) this.remember(null);
+        store.update('pricing', { loading: false, code: tryCode ? store.state.pricing.code : null, message: body.message || '' });
+        if (!tryCode) this.schedule(0);
+        return { applied: false, message: body.message || '' };
+      }
+
+      store.update('pricing', { loading: false, failed: true });
+      return { applied: false, message: result.network ? '' : body.message || '' };
+    },
+  };
+
+  document.addEventListener('kiosk:cart-updated', () => pricing.schedule());
+
+  window.KioskCheckout.pricing = pricing;
 
   /* ------------------------------------------------------------------ */
   /* Change flavour / size dialog                                        */
@@ -368,6 +525,52 @@
       this.addEventListener('input', (event) => this.onInput(event));
       this.restoreNotes();
       this.publish();
+
+      store.subscribe((state) => this.showDiscounts(state.pricing.quote));
+      store.update('pricing', { code: pricing.savedCode() });
+      if (store.state.cart.itemCount > 0) pricing.schedule(0);
+    }
+
+    /**
+     * Shopify's discount per line: the old price struck out, the new one (or "FREE"),
+     * and which discount it was. Lines and quote lines are in the same (cart) order.
+     */
+    showDiscounts(quote) {
+      const lines = [...this.querySelectorAll('[data-line-key]')];
+      const quoted = (quote && quote.lines) || [];
+      const matches =
+        quoted.length === lines.length &&
+        lines.every(
+          (line, index) =>
+            Number(line.dataset.variantId) === quoted[index].variant_id &&
+            Number(line.dataset.quantity) === quoted[index].quantity
+        );
+
+      lines.forEach((line, index) => {
+        const was = line.querySelector('[data-kiosk-line-was]');
+        const total = line.querySelector('[data-kiosk-line-total]');
+        const deal = line.querySelector('[data-kiosk-line-deal]');
+        const priced = matches ? quoted[index] : null;
+        const discounted = Boolean(priced && priced.discount.amount > 0);
+
+        line.classList.toggle('has-discount', discounted);
+        if (total) {
+          if (!total.dataset.original) total.dataset.original = total.textContent;
+          total.textContent = !priced
+            ? total.dataset.original
+            : priced.final_total.amount === 0
+              ? this.dataset.freeLabel || priced.final_total.formatted
+              : priced.final_total.formatted;
+        }
+        if (was) {
+          was.hidden = !discounted;
+          was.textContent = discounted ? priced.line_total.formatted : '';
+        }
+        if (deal) {
+          deal.hidden = !discounted;
+          deal.textContent = discounted ? priced.discounts.map((d) => d.label).join(' · ') : '';
+        }
+      });
     }
 
     publish() {
@@ -432,6 +635,7 @@
 
         this.restoreNotes();
         this.publish();
+        this.showDiscounts(null);
         this.restoreFocus(key, focusSelector);
         document.dispatchEvent(new CustomEvent('kiosk:cart-updated', { detail: { cart: data } }));
       } catch (error) {
@@ -513,6 +717,7 @@
 
         this.restoreNotes();
         this.publish();
+        this.showDiscounts(null);
         if (newLine) {
           this.querySelector(`[data-line-key="${CSS.escape(newLine.key)}"] [data-kiosk-change]`)?.focus();
           if (this.variantPicker) this.variantPicker.returnFocus = null;
@@ -551,6 +756,208 @@
       if (!box) return;
       box.textContent = message;
       box.hidden = !message;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* <kiosk-summary> — subtotal, discounts, total                        */
+  /* ------------------------------------------------------------------ */
+
+  class KioskSummary extends HTMLElement {
+    connectedCallback() {
+      this.unsubscribe = store.subscribe((state) => this.render(state.pricing.quote));
+    }
+
+    disconnectedCallback() {
+      if (this.unsubscribe) this.unsubscribe();
+    }
+
+    render(quote) {
+      const rows = this.querySelector('[data-kiosk-summary-rows]');
+      const total = this.querySelector('[data-kiosk-summary-total]');
+      if (!quote) return;
+
+      if (total) total.textContent = quote.total.formatted;
+      if (!rows) return;
+
+      const hasDiscounts = quote.discounts.length > 0;
+      rows.hidden = !hasDiscounts;
+      if (!hasDiscounts) return;
+
+      this.querySelector('[data-kiosk-summary-subtotal]').textContent = quote.subtotal.formatted;
+      this.querySelector('[data-kiosk-summary-discounts]').replaceChildren(
+        ...quote.discounts.map((discount) => {
+          const row = document.createElement('div');
+          row.className = 'kiosk-summary__row kiosk-summary__row--discount';
+          const label = document.createElement('span');
+          label.textContent = discount.label;
+          const amount = document.createElement('span');
+          amount.textContent = `−${discount.amount.formatted}`;
+          row.append(label, amount);
+          return row;
+        })
+      );
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* <kiosk-coupon> — typed or scanned coupon                            */
+  /* ------------------------------------------------------------------ */
+
+  /**
+   * A USB barcode / QR scanner works as a keyboard: it types the code very fast and
+   * presses Enter. Keys less than SCAN_GAP_MS apart, at least SCAN_MIN_LENGTH of them,
+   * ending with Enter, are a scan, wherever the focus is. If the focus was in another
+   * field (name, phone, a note), what the scanner typed there is taken back out.
+   * A person on the touch keyboard is far slower, so typing is never mistaken for a scan.
+   */
+  const SCAN_GAP_MS = 60;
+  const SCAN_MIN_LENGTH = 4;
+
+  function listenForScanner(onScan) {
+    let buffer = '';
+    let lastKeyAt = 0;
+    let field = null;
+    let valueBefore = null;
+
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.ctrlKey || event.altKey || event.metaKey) return;
+        const now = performance.now();
+        const fast = now - lastKeyAt < SCAN_GAP_MS;
+        lastKeyAt = now;
+
+        if (event.key === 'Enter') {
+          const scanned = buffer;
+          const target = field;
+          const before = valueBefore;
+          buffer = '';
+          field = null;
+          if (!fast || scanned.length < SCAN_MIN_LENGTH) return;
+
+          event.preventDefault();
+          event.stopPropagation();
+          if (target && before !== null && !target.matches('[data-kiosk-coupon-input]')) {
+            target.value = before;
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          onScan(scanned);
+          return;
+        }
+
+        if (event.key.length !== 1) {
+          buffer = '';
+          return;
+        }
+
+        if (!fast) {
+          // First key of what may be a scan: remember the field as it was.
+          buffer = '';
+          const target = event.target;
+          field = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') ? target : null;
+          valueBefore = field ? field.value : null;
+        }
+        buffer += event.key;
+      },
+      true
+    );
+  }
+
+  class KioskCoupon extends HTMLElement {
+    connectedCallback() {
+      if (this.initialised) return;
+      this.initialised = true;
+
+      this.form = this.querySelector('[data-kiosk-coupon-form]');
+      this.input = this.querySelector('[data-kiosk-coupon-input]');
+      this.applyButton = this.querySelector('[data-kiosk-coupon-apply]');
+      this.appliedBox = this.querySelector('[data-kiosk-coupon-applied]');
+      this.messageEl = this.querySelector('[data-kiosk-coupon-message]');
+      this.noteEl = this.querySelector('[data-kiosk-coupon-note]');
+      this.checking = false;
+
+      this.form?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        this.apply(this.input.value);
+      });
+      this.input?.addEventListener('input', () => {
+        this.localMessage = '';
+        this.render(store.state);
+      });
+      this.querySelector('[data-kiosk-coupon-remove]')?.addEventListener('click', () => this.remove());
+
+      if (this.dataset.scanner === 'true' && !window.__kioskScanner) {
+        window.__kioskScanner = true;
+        listenForScanner((code) => this.apply(code));
+      }
+
+      store.subscribe((state) => this.render(state));
+    }
+
+    async apply(raw) {
+      const code = normalizeCoupon(raw);
+      if (!code || this.checking || store.state.cart.itemCount < 1) return;
+
+      this.checking = true;
+      this.localMessage = '';
+      if (this.input) this.input.value = code;
+      this.render(store.state);
+
+      const result = await pricing.refresh({ tryCode: code });
+
+      this.checking = false;
+      if (result.stale) {
+        this.render(store.state);
+        return;
+      }
+      if (result.applied) {
+        if (this.input) this.input.value = '';
+      } else {
+        this.localMessage = result.message || this.dataset.msgConnection || '';
+      }
+      this.render(store.state);
+    }
+
+    async remove() {
+      this.localMessage = '';
+      await pricing.removeCoupon();
+      this.render(store.state);
+      this.input?.focus();
+    }
+
+    render(state) {
+      this.hidden = state.cart.itemCount < 1;
+      const { code, quote, message } = state.pricing;
+      const applied = Boolean(code && quote && quote.coupon && quote.coupon.applied && quote.coupon.code === code);
+
+      if (this.form) this.form.hidden = applied;
+      if (this.appliedBox) this.appliedBox.hidden = !applied;
+      if (this.noteEl) this.noteEl.hidden = !applied;
+      this.classList.toggle('is-applied', applied);
+
+      if (applied) {
+        const discount = quote.discounts.find((d) => d.code === code);
+        this.querySelector('[data-kiosk-coupon-code]').textContent = code;
+        this.querySelector('[data-kiosk-coupon-saving]').textContent = discount
+          ? (this.dataset.msgSaving || '').replace('[amount]', discount.amount.formatted)
+          : '';
+      }
+
+      // The reason a coupon was refused: from this box's last try, or from re-pricing
+      // (e.g. the cart changed and the coupon no longer applies).
+      const shown = this.localMessage || (!applied ? message : '');
+      if (this.messageEl) {
+        this.messageEl.textContent = shown;
+        this.messageEl.hidden = !shown;
+      }
+      this.classList.toggle('has-error', Boolean(shown));
+
+      if (this.applyButton) {
+        const empty = !this.input || !this.input.value.trim();
+        this.applyButton.disabled = this.checking || empty;
+        this.applyButton.textContent = this.checking ? this.dataset.labelChecking : this.dataset.labelApply;
+      }
     }
   }
 
@@ -658,6 +1065,7 @@
       this.missingEl = this.querySelector('[data-kiosk-missing]');
       this.totalEl = this.querySelector('[data-kiosk-total]');
       this.countEl = this.querySelector('[data-kiosk-item-count]');
+      this.savingEl = this.querySelector('[data-kiosk-saving]');
       this.methodButtons = [...this.querySelectorAll('[data-kiosk-method]')];
       this.dialogs = {
         processing: this.querySelector('[data-kiosk-dialog="processing"]'),
@@ -708,8 +1116,16 @@
       if (this.totalEl && state.cart.totalText) this.totalEl.textContent = state.cart.totalText;
       if (this.countEl) this.countEl.textContent = state.cart.itemCount;
 
+      if (this.savingEl) {
+        const quote = state.pricing.quote;
+        const saving = quote && quote.discount_total && quote.discount_total.amount > 0 ? quote.discount_total : null;
+        this.savingEl.hidden = !saving;
+        if (saving) this.savingEl.textContent = (this.savingEl.dataset.label || '').replace('[amount]', saving.formatted);
+      }
+
       const missing = this.missingDetails(state);
-      const canPlace = this.ready && missing.length === 0 && !state.cart.busy && !this.busy;
+      // While the prices / discounts are being worked out, the total isn't final yet.
+      const canPlace = this.ready && missing.length === 0 && !state.cart.busy && !state.pricing.loading && !this.busy;
 
       if (this.placeButton) {
         this.placeButton.disabled = !canPlace;
@@ -835,18 +1251,17 @@
           return;
         }
 
+        // The total the customer saw: Shopify's price after discounts (from the quote).
+        // Laravel prices the cart again and refuses the order if it differs.
+        const quote = state.pricing.quote;
         const payload = {
           idempotency_key: uuid(),
           payment_method: method,
           customer: { name: state.customer.name, phone: state.customer.phone },
-          lines: cart.items.map((item) => ({
-            variant_id: item.variant_id,
-            quantity: item.quantity,
-            properties: item.properties || {},
-            note: (lineNotes.get(item.key) || '').trim() || null,
-          })),
-          expected_total: cart.total_price,
+          lines: cartLines(cart),
+          expected_total: quote ? quote.total.amount : cart.total_price,
           currency: cart.currency,
+          discount_code: state.pricing.code || null,
         };
 
         const result = await this.createCheckout(payload);
@@ -884,6 +1299,14 @@
           document.dispatchEvent(new CustomEvent('kiosk:field-errors', { detail: fieldErrors }));
           return;
         }
+      }
+
+      if (result.status === 409 && COUPON_PROBLEMS.includes(body.code)) {
+        // The coupon can't be used (any more): take it off and show the new total.
+        // The cart itself is fine, so no reload.
+        this.showError({ kind: 'order', message: body.message });
+        await pricing.removeCoupon();
+        return;
       }
 
       if (result.status === 409) {
@@ -979,6 +1402,7 @@
         // The success page clears the cart again, so a failure here is not fatal.
       }
       lineNotes.clear();
+      pricing.remember(null);
 
       const url = new URL(this.dataset.successUrl || '/pages/order-success', window.location.origin);
       url.searchParams.set('checkout', checkout.id);
@@ -1112,6 +1536,7 @@
         screenLines.append(this.screenLine(line, details));
         receiptLines.append(this.receiptLine(line, details));
       });
+      this.renderDiscounts(order);
 
       // Receipt
       this.setText('[data-kiosk-receipt-branch]', order.branch);
@@ -1150,10 +1575,56 @@
         note.textContent = `Note: ${line.note}`;
         info.append(note);
       }
-      const price = document.createElement('strong');
-      price.textContent = line.line_total.formatted;
-      item.append(info, price);
+      item.append(info, this.linePrice(line, 'strong'));
       return item;
+    }
+
+    /** The line's price after discounts; the full price struck out above it when discounted. */
+    linePrice(line, tag) {
+      const price = document.createElement(tag);
+      price.className = 'kiosk-success__price';
+      const discounted = line.discount && line.discount.amount > 0;
+      if (discounted) {
+        const was = document.createElement('s');
+        was.textContent = line.line_total.formatted;
+        price.append(was, ' ');
+      }
+      const final = discounted ? line.final_total : line.line_total;
+      price.append(final.amount === 0 && discounted ? this.dataset.labelFree || final.formatted : final.formatted);
+      return price;
+    }
+
+    /** Subtotal + one row per discount, on the screen and the receipt. */
+    renderDiscounts(order) {
+      const discounts = order.discounts || [];
+      const has = discounts.length > 0 && order.discount_total && order.discount_total.amount > 0;
+      const row = (className) => (discount) => {
+        const div = document.createElement('div');
+        div.className = className;
+        const label = document.createElement('span');
+        label.textContent = discount.label;
+        const amount = document.createElement('span');
+        amount.textContent = `−${discount.amount.formatted}`;
+        div.append(label, amount);
+        return div;
+      };
+
+      [
+        ['success', 'kiosk-success__row kiosk-success__discount'],
+        ['receipt', 'kiosk-receipt__row'],
+      ].forEach(([where, className]) => {
+        const rows = this.q(`[data-kiosk-${where}-discount-rows]`);
+        if (!rows) return;
+        rows.hidden = !has;
+        this.setText(`[data-kiosk-${where}-subtotal]`, has ? order.subtotal.formatted : '');
+        this.q(`[data-kiosk-${where}-discounts]`).replaceChildren(...(has ? discounts.map(row(className)) : []));
+      });
+
+      const saved = this.q('[data-kiosk-receipt-saved]');
+      if (saved) {
+        saved.hidden = !has;
+        saved.textContent = has ? (this.dataset.labelSaved || '').replace('[amount]', order.discount_total.formatted) : '';
+      }
     }
 
     receiptLine(line, details) {
@@ -1163,9 +1634,7 @@
       row.className = 'kiosk-receipt__row';
       const name = document.createElement('span');
       name.textContent = `${line.quantity} ${line.title}`;
-      const price = document.createElement('span');
-      price.textContent = line.line_total.formatted;
-      row.append(name, price);
+      row.append(name, this.linePrice(line, 'span'));
       block.append(row);
       details.forEach((detail) => {
         const sub = document.createElement('span');
@@ -1221,6 +1690,8 @@
 
   const elements = {
     'kiosk-cart': KioskCart,
+    'kiosk-summary': KioskSummary,
+    'kiosk-coupon': KioskCoupon,
     'kiosk-customer-form': KioskCustomerForm,
     'kiosk-checkout-payment': KioskCheckoutPayment,
     'kiosk-order-success': KioskOrderSuccess,

@@ -8,16 +8,17 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('kiosk:list')]
-#[Description('Show the registered kiosks and their card machines')]
+#[Description('Show the registered kiosk, cashier and kitchen accounts')]
 class ListKiosks extends Command
 {
     public function handle(): int
     {
         $this->table(
-            ['#', 'Name', 'Branch', 'Shopify customer', 'Card machine (terminal)', 'Active', 'Last seen'],
-            Kiosk::query()->orderBy('id')->get()->map(fn (Kiosk $kiosk): array => [
+            ['#', 'Name', 'Role', 'Branch', 'Shopify customer', 'Card machine (terminal)', 'Active', 'Last seen'],
+            Kiosk::query()->orderBy('branch')->orderBy('id')->get()->map(fn (Kiosk $kiosk): array => [
                 $kiosk->id,
                 $kiosk->name,
+                $kiosk->role->value,
                 $kiosk->branch,
                 $kiosk->shopify_customer_id,
                 $kiosk->paymob_terminal_id ?? '— (cash only)',

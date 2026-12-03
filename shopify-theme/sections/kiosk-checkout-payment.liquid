@@ -84,6 +84,7 @@
       <div class="kiosk-placebar__total">
         <span class="kiosk-muted">{{ section.settings.total_label }} · <span data-kiosk-item-count>{{ cart.item_count }}</span></span>
         <span class="kiosk-placebar__amount" data-kiosk-total>{{ cart.total_price | money }}</span>
+        <span class="kiosk-placebar__saving" data-kiosk-saving data-label="{{ section.settings.saving_label | escape }}" hidden></span>
       </div>
       <div class="kiosk-placebar__action">
         <button type="button" class="kiosk-button kiosk-button--primary kiosk-button--xl" data-kiosk-place disabled>
@@ -109,6 +110,7 @@
     { "type": "url", "id": "success_url", "label": "Success page", "info": "Empty = /pages/order-success" },
     { "type": "header", "content": "Place order bar" },
     { "type": "text", "id": "total_label", "label": "Total label", "default": "Total" },
+    { "type": "text", "id": "saving_label", "label": "Saving (shown with a discount)", "default": "You save [amount]", "info": "[amount] is filled in." },
     { "type": "text", "id": "button_label", "label": "Button", "default": "PLACE ORDER" },
     { "type": "text", "id": "card_button_label", "label": "Button when card is chosen", "default": "PAY [total] BY CARD", "info": "[total] is replaced by the order total." },
     { "type": "text", "id": "missing_prefix", "label": "Missing details prefix", "default": "Still needed:" },
