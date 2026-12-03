@@ -100,7 +100,7 @@ kitchen actions, Shopify outages and SMS retries — with every external service
 
 ```bash
 composer install
-cp .env.example .env    # fill DB_*, SHOPIFY_* (incl. SHOPIFY_STOREFRONT_PRIVATE_TOKEN), PAYMOB_API_KEY (and SMS_* if used)
+cp .env.example .env    # fill DB_*, SHOPIFY_* PAYMOB_API_KEY (and SMS_* if used)
 php artisan key:generate
 php artisan migrate
 php artisan kiosk:add <shopify-customer-id> --name="Kiosk 1" --branch="Downtown" --terminal=<paymob-terminal-id>

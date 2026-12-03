@@ -34,6 +34,9 @@ class SendCheckoutSms implements ShouldQueue
 
             if (! $sms->isEnabled()) {
                 $checkout->forceFill(['sms_status' => SmsStatus::Skipped])->save();
+                Log::warning('Kiosk SMS skipped: SMS_USERNAME or SMS_PASSWORD is empty in .env', [
+                    'order' => $checkout->shopify_order_name,
+                ]);
 
                 return;
             }

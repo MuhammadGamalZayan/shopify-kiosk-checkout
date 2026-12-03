@@ -7,6 +7,7 @@ use App\Models\KioskCheckout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -25,6 +26,8 @@ beforeEach(function () {
         'services.sms.password' => 'sms-password',
         'services.sms.sender' => 'Kiosk',
     ]);
+    // No coupons in these tests: the app has no Storefront token (see KioskDiscountsTest).
+    Cache::put('shopify:storefront-app-token', 'none');
     $this->freezeTime();
     $this->kiosk = Kiosk::factory()->create(['name' => 'Kiosk 1', 'branch' => 'Downtown', 'shopify_customer_id' => 7001]);
 

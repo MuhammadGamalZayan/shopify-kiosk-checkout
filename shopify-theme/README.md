@@ -75,9 +75,13 @@ section to turn this off.
 
 **Laravel setup (once):**
 
-1. A **Storefront API private token**: install the *Headless* sales channel → create a
-   storefront → *Storefront API* → copy the **private access token**. Put it only in the
-   server `.env` as `SHOPIFY_STOREFRONT_PRIVATE_TOKEN` (never in the theme).
+1. Add these scopes to the kiosk app (Dev Dashboard → new version → Release → approve
+   in the store): `unauthenticated_read_product_listings`, `unauthenticated_read_checkouts`,
+   `unauthenticated_write_checkouts`. Laravel then makes its own Storefront token once
+   (titled "Kiosk checkout") and keeps it; nothing to paste anywhere.
+   Instead, a Headless channel *private access token* can go in the server `.env` as
+   `SHOPIFY_STOREFRONT_PRIVATE_TOKEN` (never in the theme); it wins when set.
+   Without either, the kiosk works at full prices and coupons answer "not available".
 2. Add the **`read_discounts`** scope to the kiosk app (usage limits), then reinstall/approve.
 3. Discounts that use an app (Kite, EGO) must be active for the Online Store channel.
 

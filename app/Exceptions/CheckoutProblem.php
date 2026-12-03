@@ -3,6 +3,7 @@
 namespace App\Exceptions;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -21,6 +22,14 @@ class CheckoutProblem extends RuntimeException
         public readonly array $lines = [],
     ) {
         parent::__construct($message);
+    }
+
+    /**
+     * An expected answer, not a crash: one line in the log, no stack trace.
+     */
+    public function report(): void
+    {
+        Log::info('Kiosk checkout refused', ['code' => $this->problemCode, 'message' => $this->getMessage()]);
     }
 
     public function render(): JsonResponse

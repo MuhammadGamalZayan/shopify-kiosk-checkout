@@ -124,6 +124,9 @@ Same steps 1–3 up to storing the checkout, then:
 A kiosk with no `paymob_terminal_id` gets `422` for card payments.
 
 Shopify app scopes used: `write_orders`, `read_products`, `read_inventory`, `read_customers`, `read_discounts`,
+`unauthenticated_read_product_listings`, `unauthenticated_read_checkouts`, `unauthenticated_write_checkouts`
+(the last three let Laravel create its own Storefront token for discount pricing; not needed
+when `SHOPIFY_STOREFRONT_PRIVATE_TOKEN` is set),
 `write_app_proxy`. Note from the docs: `orderCreate` "is only accessible to apps authenticated
 using offline tokens"; if the client-credentials token is refused, set
 `SHOPIFY_ADMIN_ACCESS_TOKEN` to an offline token.

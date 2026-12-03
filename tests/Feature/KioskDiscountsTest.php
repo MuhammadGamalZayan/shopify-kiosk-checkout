@@ -39,6 +39,9 @@ beforeEach(function () {
     $this->warnings = [];
     $this->couponLimits = null;
     $this->storefrontDown = false;
+    // Whether the app may make its own Storefront token (unauthenticated_* scopes).
+    $this->appTokenAllowed = false;
+    $this->appTokensMade = 0;
     $this->ordersMade = 0;
 
     Http::fake(function (Request $request) {
@@ -82,6 +85,21 @@ beforeEach(function () {
                     'inventoryItem' => ['tracked' => true], 'product' => ['title' => $variant['product'], 'status' => 'ACTIVE'],
                 ];
             })->all()]]);
+        }
+
+        if (str_contains($query, 'KioskStorefrontTokens')) {
+            return $this->appTokenAllowed
+                ? Http::response(['data' => ['shop' => ['storefrontAccessTokens' => ['nodes' => [['title' => 'Other app', 'accessToken' => 'not-ours']]]]]])
+                : Http::response(['errors' => [['message' => 'Access denied', 'extensions' => ['code' => 'ACCESS_DENIED']]]]);
+        }
+
+        if (str_contains($query, 'KioskStorefrontTokenCreate')) {
+            $this->appTokensMade++;
+
+            return Http::response(['data' => ['storefrontAccessTokenCreate' => [
+                'storefrontAccessToken' => ['accessToken' => 'app-storefront-token'],
+                'userErrors' => [],
+            ]]]);
         }
 
         if (str_contains($query, 'KioskCouponLimits')) {
@@ -318,7 +336,7 @@ it('does not count failed orders as coupon uses', function () {
     placeWithCoupon()->assertCreated();
 });
 
-it('prices without discounts until the Storefront token is set, and refuses coupons', function () {
+it('prices without discounts while there is no Storefront token, and refuses coupons', function () {
     config(['services.shopify.storefront_private_token' => null]);
 
     quote(['lines' => discountCart()])
@@ -339,4 +357,21 @@ it('tells the kiosk to retry when Shopify can\'t price the cart', function () {
     quote(['lines' => discountCart()])
         ->assertStatus(409)
         ->assertJsonPath('code', 'pricing_unavailable');
+});
+
+it('makes its own Storefront token when none is in .env, once', function () {
+    config(['services.shopify.storefront_private_token' => null]);
+    $this->appTokenAllowed = true;
+    freeTeaAndSave10();
+
+    quote(['lines' => discountCart(), 'discount_code' => 'SAVE10'])
+        ->assertOk()
+        ->assertJsonPath('data.coupon.applied', true)
+        ->assertJsonPath('data.total.amount', 37800);
+    quote(['lines' => discountCart(), 'discount_code' => 'SAVE10'])->assertOk();
+
+    expect($this->appTokensMade)->toBe(1);
+    $request = storefrontRequests()->last();
+    expect($request->header('X-Shopify-Storefront-Access-Token'))->toBe(['app-storefront-token'])
+        ->and($request->hasHeader('Shopify-Storefront-Private-Token'))->toBeFalse();
 });

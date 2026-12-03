@@ -221,9 +221,28 @@
     }));
   }
 
+  /**
+   * The code already on the Shopify cart (typed in the theme's side cart / drawer).
+   * cart.js lists it in discount_codes; older answers only in cart_level_discount_applications.
+   */
+  function cartCoupon(cart) {
+    const codes = (cart.discount_codes || []).filter((entry) => entry && entry.code);
+    const usable = codes.find((entry) => entry.applicable !== false) || codes[0];
+    if (usable) return normalizeCoupon(usable.code);
+    const application = (cart.cart_level_discount_applications || []).find((entry) => entry.type === 'discount_code');
+    return application ? normalizeCoupon(application.title) : null;
+  }
+
+  /** Keeps the Shopify cart (and so the side cart) on the same coupon as this page. */
+  function setCartCoupon(code) {
+    return cartRequest('cart/update.js', { discount: code || '' }).catch(() => {});
+  }
+
   const pricing = {
     request: 0,
     timer: null,
+    // A side-cart code that Laravel refused: not picked up again on every refresh.
+    refusedCartCode: null,
 
     savedCode() {
       try {
@@ -250,9 +269,10 @@
       this.timer = setTimeout(() => this.refresh(), delay);
     },
 
-    removeCoupon() {
+    async removeCoupon() {
       this.remember(null);
       store.update('pricing', { code: null, message: '' });
+      await setCartCoupon('');
       return this.refresh();
     },
 
@@ -263,7 +283,7 @@
     async refresh({ tryCode = null } = {}) {
       clearTimeout(this.timer);
       const request = ++this.request;
-      const code = tryCode || store.state.pricing.code;
+      let code = tryCode || store.state.pricing.code;
       store.update('pricing', { loading: true });
 
       let cart;
@@ -274,6 +294,14 @@
         return { applied: false, message: '' };
       }
       if (request !== this.request) return { stale: true };
+
+      // A coupon typed in the side cart before coming here counts as this page's coupon.
+      const onCart = cartCoupon(cart);
+      let fromCart = false;
+      if (!code && onCart && onCart !== this.refusedCartCode) {
+        code = onCart;
+        fromCart = true;
+      }
 
       if (!cart.items || cart.items.length === 0) {
         store.update('pricing', { loading: false, quote: null, failed: false });
@@ -291,6 +319,8 @@
         const applied = Boolean(coupon && coupon.applied);
         const newCode = applied ? coupon.code : tryCode ? store.state.pricing.code : null;
         const message = coupon && !coupon.applied ? coupon.message || '' : '';
+        if (fromCart && !applied) this.refusedCartCode = onCart;
+        if (applied && onCart !== coupon.code) setCartCoupon(coupon.code);
 
         // A refused new code keeps the coupon already in use (re-priced with it next time).
         this.remember(newCode);
@@ -302,6 +332,7 @@
 
       // 429 (too many tries) or 409 (coupons off): the message is for the coupon box.
       if (code && (result.status === 429 || COUPON_PROBLEMS.includes(body.code))) {
+        if (fromCart) this.refusedCartCode = onCart;
         if (!tryCode) this.remember(null);
         store.update('pricing', { loading: false, code: tryCode ? store.state.pricing.code : null, message: body.message || '' });
         if (!tryCode) this.schedule(0);
