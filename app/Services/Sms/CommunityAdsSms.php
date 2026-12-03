@@ -19,13 +19,23 @@ class CommunityAdsSms
     }
 
     /**
-     * @param  string  $receiver  international format without "+", e.g. 201012345678
+     * @param  string  $receiver  the number as the old script sent it, e.g. 1012345678
      *
      * @throws RuntimeException when the gateway can't be reached or answers with an error
      */
     public function send(string $receiver, string $text): void
     {
         $config = config('services.sms');
+
+        // Say clearly what is missing instead of failing with an obscure HTTP error.
+        $missing = array_keys(array_filter([
+            'SMS_SOAP_URL' => (string) $config['url'] === '',
+            'SMS_SENDER' => (string) $config['sender'] === '',
+        ]));
+        if ($missing !== []) {
+            throw new RuntimeException('SMS is not set up: '.implode(', ', $missing).' missing in .env.');
+        }
+
         $xml = $this->envelope([
             'UserName' => (string) $config['username'],
             'Password' => (string) $config['password'],
@@ -46,7 +56,9 @@ class CommunityAdsSms
         }
 
         if ($response->failed() || str_contains($response->body(), 'soap:Fault')) {
-            throw new RuntimeException("SMS gateway answered HTTP {$response->status()}.");
+            // The gateway's own words (e.g. a wrong password or sender name) go to the log.
+            $reason = trim(strip_tags((string) preg_replace('/<\?xml[^>]*>/', '', $response->body())));
+            throw new RuntimeException("SMS gateway answered HTTP {$response->status()}: ".mb_substr($reason, 0, 300));
         }
     }
 

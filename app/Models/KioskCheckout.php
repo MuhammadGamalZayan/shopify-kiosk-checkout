@@ -179,11 +179,12 @@ class KioskCheckout extends Model
     }
 
     /**
-     * The number used for SMS: 01012345678 → 201012345678.
+     * The number used for SMS: 01012345678 → 1012345678, exactly what the old script
+     * sent to the gateway ((int) of the typed number), which is known to deliver.
      */
     public function smsPhone(): string
     {
-        return '20'.substr($this->customer_phone, 1);
+        return substr($this->customer_phone, 1);
     }
 
     /**

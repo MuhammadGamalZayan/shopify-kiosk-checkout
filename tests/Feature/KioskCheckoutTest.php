@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
@@ -22,6 +23,7 @@ beforeEach(function () {
         'services.sms.url' => SMS_URL,
         'services.sms.username' => 'kiosk',
         'services.sms.password' => 'sms-password',
+        'services.sms.sender' => 'Kiosk',
     ]);
     $this->freezeTime();
     $this->kiosk = Kiosk::factory()->create(['name' => 'Kiosk 1', 'branch' => 'Downtown', 'shopify_customer_id' => 7001]);
@@ -168,11 +170,11 @@ it('places a cash order on Shopify with prices taken from Shopify', function () 
         ]);
 });
 
-it('sends the order SMS after answering, in international format', function () {
+it('sends the order SMS after answering, with the number as the old script sent it', function () {
     placeOrder(cashOrder())->assertCreated();
 
     Http::assertSent(fn (Request $request) => $request->url() === SMS_URL
-        && str_contains($request->body(), '<SMSReceiver>201012345678</SMSReceiver>')
+        && str_contains($request->body(), '<SMSReceiver>1012345678</SMSReceiver>')
         && str_contains($request->body(), 'Your order #1045')
         && str_contains($request->body(), 'Total: 400 EGP')
         && str_contains($request->body(), 'Gelato cup (Medium / Pistachio) x2'));
@@ -449,4 +451,27 @@ it('retries a failed SMS from the scheduler', function () {
     $this->artisan('kiosk:retry')->assertSuccessful();
 
     expect(KioskCheckout::sole()->sms_status)->toBe(SmsStatus::Sent);
+});
+
+it('logs what is missing when the SMS is not set up, and keeps the order', function () {
+    config(['services.sms.sender' => null]);
+    Log::spy();
+
+    placeOrder(cashOrder())->assertCreated();
+
+    expect(KioskCheckout::sole()->sms_status)->toBe(SmsStatus::Failed);
+    Http::assertNotSent(fn (Request $request) => $request->url() === SMS_URL);
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'Kiosk SMS failed'
+        && str_contains($context['error'], 'SMS_SENDER missing'));
+});
+
+it('does not send an old order’s SMS late', function () {
+    $this->smsResponse = fn () => Http::response('down', 500);
+    placeOrder(cashOrder())->assertCreated();
+
+    $this->smsResponse = fn () => Http::response('<ok/>');
+    $this->travel(31)->minutes();
+    $this->artisan('kiosk:retry')->assertSuccessful();
+
+    expect(KioskCheckout::sole()->sms_status)->toBe(SmsStatus::Failed);
 });

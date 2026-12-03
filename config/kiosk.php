@@ -108,6 +108,7 @@ return [
     'retries' => [
         'order_max_attempts' => 10,
         'sms_max_attempts' => 5,
+        'sms_max_age_minutes' => 30,
     ],
 
 ];

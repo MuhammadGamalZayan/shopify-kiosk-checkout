@@ -62,6 +62,8 @@ class RetryKioskWork extends Command
             ->whereIn('sms_status', [SmsStatus::Pending, SmsStatus::Failed])
             ->where('sms_attempts', '<', $retries['sms_max_attempts'])
             ->where('updated_at', '<', now()->subMinute())
+            // An "order placed" SMS hours later only confuses the customer.
+            ->where('created_at', '>', now()->subMinutes($retries['sms_max_age_minutes']))
             ->limit(50)
             ->pluck('id')
             ->each(fn (int $id) => SendCheckoutSms::dispatchSync($id));

@@ -22,6 +22,7 @@ beforeEach(function () {
     config([
         'services.shopify.storefront_private_token' => 'shpss_private',
         'services.sms.url' => 'https://sms.test/SMSSender.asmx',
+        'services.sms.sender' => 'Kiosk',
     ]);
     $this->freezeTime();
     $this->kiosk = Kiosk::factory()->create(['branch' => 'Downtown', 'shopify_customer_id' => 7001]);

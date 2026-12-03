@@ -60,7 +60,8 @@ return [
     | SMS is skipped when the username is empty (e.g. on a developer machine).
     */
     'sms' => [
-        'url' => env('SMS_SOAP_URL'),
+        // The gateway's public endpoint (also when SMS_SOAP_URL is left empty in .env).
+        'url' => env('SMS_SOAP_URL') ?: 'https://app.community-ads.com/SendSMSService/SMSSender.asmx',
         'username' => env('SMS_USERNAME'),
         'password' => env('SMS_PASSWORD'),
         'sender' => env('SMS_SENDER'),
